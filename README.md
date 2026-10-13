@@ -1,0 +1,99 @@
+# QuizSphere 🌐
+
+**QuizSphere** is an online testing and real-time classroom assessment platform inspired by Socrative. Designed for schools, universities, and training organizations, QuizSphere enables teachers to launch live interactive evaluations, author structured quizzes and question banks, monitor student progress in real-time on a live response matrix, and grade assessments with server-enforced security.
+
+---
+
+## 🌟 Key Features
+
+- 👨‍🏫 **Teacher Command Center:** Author rich quizzes (Multiple Choice, True/False, Short Answer, Open Ended), manage categorized question banks, launch live rooms, and view deep analytics.
+- 🚀 **Three Assessment Delivery Modes:**
+  - **Teacher-Paced:** Teacher controls the pace and advances questions synchronously for the entire class.
+  - **Student-Paced:** Students progress at their own speed with synchronized timers.
+  - **Instant Feedback:** Immediate pedagogical explanations and correctness feedback delivered after each submission.
+- 📊 **Real-Time Live Classroom Monitor:** A live 2D grid matrix (Students $\times$ Questions) updating in real-time via Supabase Realtime channels as students respond.
+- 🎓 **Frictionless Student Experience:** Instant join via alphanumeric room codes (e.g. `QUIZ89`) with no mandatory registration barrier for quick formative checks.
+- 🔒 **Zero-Trust Security & Integrity:** Answer keys are strictly hidden from students before submission. All grading, scores, and time-checks are computed by authoritative PostgreSQL stored procedures.
+- 🛠️ **Administrator Portal:** User role assignment, global room oversight, audit logging, and platform metrics.
+
+---
+
+## 💻 Tech Stack
+
+- **Frontend:** React 18+, TypeScript (Strict Mode), Vite, Tailwind CSS, React Router v6, Lucide Icons.
+- **Backend:** **Supabase Only** (Supabase PostgreSQL, Supabase Auth, Supabase Realtime, Supabase Storage, Supabase Edge Functions).
+- **Testing:** Vitest, React Testing Library, Playwright.
+
+---
+
+## 📁 Repository Structure
+
+```
+QuizSphere/
+├── src/                      # Frontend application source
+│   ├── components/           # Reusable UI components & layouts
+│   ├── context/              # Authentication & Realtime context providers
+│   ├── hooks/                # Custom React hooks (useAuth, useQuiz, etc.)
+│   ├── lib/                  # Supabase client singleton & utilities
+│   ├── pages/                # Teacher, Student, and Admin page views
+│   ├── routes/               # Role-based route definitions and guards
+│   ├── services/             # Backend API interaction services
+│   └── types/                # Strict TypeScript schemas and interfaces
+├── supabase/
+│   ├── migrations/           # Numbered SQL migration files
+│   └── functions/            # Supabase Edge Functions (Deno/TypeScript)
+├── tests/                    # Unit, component, and E2E test suites
+├── docs/                     # Architectural, Database, and Security specs
+│   ├── ARCHITECTURE.md       # High-level architecture and system design
+│   ├── DATABASE.md           # Schema, RLS policies, and stored procedures
+│   ├── SECURITY.md           # Threat analysis, zero-trust rules, anti-cheat
+│   ├── ROADMAP.md            # Staged implementation plan and milestones
+│   └── IMPLEMENTATION_STATUS.md # Live feature tracking and task progress
+├── AGENTS.md                 # Antigravity AI engineering directives & rules
+└── README.md
+```
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+- Node.js (v18 or newer; v24.18.0 detected on current system)
+- npm or pnpm
+- A Supabase project (Free or Pro tier)
+
+### 1. Clone & Install Dependencies
+```bash
+cd D:\Projects\QuizSphere
+npm install
+```
+
+### 2. Configure Environment Variables
+Copy `.env.example` to `.env`:
+```env
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
+```
+
+*Note: If Supabase credentials are not yet configured, QuizSphere will operate in an interactive mock mode for local UI and workflow testing.*
+
+### 3. Run the Development Server
+```bash
+npm run dev
+```
+
+### 4. Run Automated Tests
+```bash
+npm run test
+```
+
+---
+
+## 📜 Engineering Standards & Documentation
+Detailed architectural and engineering documentation can be found in the [`docs/`](docs/) directory:
+- [System Architecture](docs/ARCHITECTURE.md)
+- [Database Schema & RLS Policies](docs/DATABASE.md)
+- [Security Model & Threat Defense](docs/SECURITY.md)
+- [Implementation Roadmap](docs/ROADMAP.md)
+- [Implementation Status](docs/IMPLEMENTATION_STATUS.md)
+- [Agent Guidelines](AGENTS.md)
