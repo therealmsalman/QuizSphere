@@ -99,4 +99,5 @@ Detailed architectural and engineering documentation can be found in the [`docs/
 - [Security Model & Threat Defense](docs/SECURITY.md)
 - [Implementation Roadmap](docs/ROADMAP.md)
 - [Implementation Status](docs/IMPLEMENTATION_STATUS.md)
+- [Production Deployment Guide](docs/DEPLOYMENT.md)
 - [Agent Guidelines](AGENTS.md)

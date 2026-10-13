@@ -209,7 +209,10 @@ export const quizService = {
   /**
    * Save (create or update) a quiz and its questions
    */
-  async saveQuiz(quizData: Partial<Quiz>, questionsData: Question[]): Promise<Quiz> {
+  async saveQuiz(
+    quizData: Partial<Quiz>,
+    questionsData: Question[] = quizData.questions || []
+  ): Promise<Quiz> {
     const isNew = !quizData.id || quizData.id.startsWith('new-') || quizData.id.startsWith('qz-temp');
     const quizId = isNew ? crypto.randomUUID() : quizData.id!;
 

@@ -18,6 +18,7 @@ import {
   HelpCircle,
   AlertCircle,
   RefreshCw,
+  UploadCloud,
 } from 'lucide-react';
 import { TeacherLayout } from '../../components/layout/TeacherLayout';
 import { Button } from '../../components/common/Button';
@@ -28,6 +29,7 @@ import { Modal } from '../../components/common/Modal';
 import { Question, QuestionType, Quiz, QuestionOption, QuestionBank, BankQuestion } from '../../types';
 import { quizService } from '../../services/quizService';
 import { questionBankService } from '../../services/questionBankService';
+import { storageService } from '../../services/storageService';
 import { validateQuizImport, exportQuizToJson } from '../../lib/quizSchema';
 import { useAuth } from '../../context/AuthContext';
 
@@ -80,6 +82,7 @@ export const QuizEditorPage: React.FC = () => {
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Modals State
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [importJsonText, setImportJsonText] = useState('');
   const [importErrors, setImportErrors] = useState<string[]>([]);
@@ -872,39 +875,88 @@ export const QuizEditorPage: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Image Preview Box for Image-Based Question */}
+                  {/* Image Preview & Upload Box for Image-Based Question */}
                   {activeQuestion.type === 'image_based' && (
-                    <div className="p-4 rounded-xl bg-teal-50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 space-y-2">
-                      <div className="flex items-center gap-2">
-                        <ImageIcon className="h-4 w-4 text-teal-700 dark:text-teal-400" />
-                        <label className="text-xs font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300">
-                          Diagnostic Image / Diagram URL
+                    <div className="p-4 rounded-xl bg-teal-50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <ImageIcon className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+                          <label className="text-xs font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300">
+                            Diagnostic Image / Diagram
+                          </label>
+                        </div>
+                        <span className="text-[11px] text-teal-600 dark:text-teal-400">
+                          PNG, JPG, WebP, SVG (Max 5 MB)
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row gap-2 items-center">
+                        <input
+                          type="text"
+                          value={activeQuestion.media_url || ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setQuestions(
+                              questions.map((q) =>
+                                q.id === activeQuestion.id ? { ...q, media_url: val } : q
+                              )
+                            );
+                          }}
+                          placeholder="https://example.com/images/diagram.png or upload below"
+                          className="flex-1 rounded-md border border-teal-300 dark:border-teal-700 bg-white dark:bg-navy-900 p-2 text-xs font-mono"
+                        />
+                        <label className="shrink-0 cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold shadow-sm transition-colors">
+                          <UploadCloud className="h-3.5 w-3.5" />
+                          <span>{uploadingImage ? 'Uploading...' : 'Upload Image'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingImage}
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              try {
+                                setUploadingImage(true);
+                                const res = await storageService.uploadQuizImage(file, teacherId);
+                                setQuestions(
+                                  questions.map((q) =>
+                                    q.id === activeQuestion.id ? { ...q, media_url: res.publicUrl } : q
+                                  )
+                                );
+                              } catch (err: unknown) {
+                                alert(err instanceof Error ? err.message : 'Image upload failed');
+                              } finally {
+                                setUploadingImage(false);
+                              }
+                            }}
+                          />
                         </label>
                       </div>
-                      <input
-                        type="text"
-                        value={activeQuestion.media_url || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setQuestions(
-                            questions.map((q) =>
-                              q.id === activeQuestion.id ? { ...q, media_url: val } : q
-                            )
-                          );
-                        }}
-                        placeholder="https://example.com/images/radiograph-chest-01.png"
-                        className="w-full rounded-md border border-teal-300 dark:border-teal-700 bg-white dark:bg-navy-900 p-2 text-xs font-mono"
-                      />
+
                       {activeQuestion.media_url && (
-                        <div className="mt-2 max-h-48 overflow-hidden rounded-lg border border-teal-200 dark:border-teal-800 flex justify-center bg-white dark:bg-navy-950">
+                        <div className="mt-2 max-h-48 overflow-hidden rounded-lg border border-teal-200 dark:border-teal-800 flex flex-col items-center bg-white dark:bg-navy-950 p-2">
                           <img
                             src={activeQuestion.media_url}
                             alt="Question Media Preview"
-                            className="h-48 object-contain"
+                            className="max-h-40 object-contain rounded"
                             onError={(e) => {
                               (e.target as HTMLElement).style.display = 'none';
                             }}
                           />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setQuestions(
+                                questions.map((q) =>
+                                  q.id === activeQuestion.id ? { ...q, media_url: '' } : q
+                                )
+                              );
+                            }}
+                            className="mt-1 text-[11px] text-rose-600 hover:underline"
+                          >
+                            Remove image
+                          </button>
                         </div>
                       )}
                     </div>

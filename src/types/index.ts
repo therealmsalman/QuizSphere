@@ -7,6 +7,7 @@ export interface UserProfile {
   avatar_url?: string;
   role: UserRole;
   school_or_institution?: string;
+  is_suspended?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -309,3 +310,68 @@ export interface ClassGroup {
   student_count?: number;
   created_at: string;
 }
+
+export type AuditEventType =
+  | 'AUTH_LOGIN'
+  | 'AUTH_LOGOUT'
+  | 'SECURITY_ROLE_CHANGE'
+  | 'USER_STATUS_CHANGE'
+  | 'EMERGENCY_ROOM_KILL'
+  | 'PLATFORM_SETTING_CHANGE'
+  | 'QUIZ_DELETED'
+  | 'GRADE_OVERRIDE'
+  | 'SESSION_RESULTS_RELEASED'
+  | 'STORAGE_UPLOAD'
+  | 'ROOM_CREATED';
+
+export interface AuditEvent {
+  id: string;
+  actor_id: string | null;
+  actor_email: string | null;
+  event_type: AuditEventType | string;
+  entity_name: string;
+  entity_id: string | null;
+  action: string;
+  payload: Record<string, unknown>;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  created_at: string;
+}
+
+export interface PlatformSetting {
+  key: string;
+  value: unknown;
+  description?: string;
+  updated_by?: string | null;
+  updated_at: string;
+}
+
+export interface PlatformMetrics {
+  total_users: number;
+  total_teachers: number;
+  total_students: number;
+  total_admins: number;
+  active_live_rooms: number;
+  total_quizzes: number;
+  total_completed_attempts: number;
+  total_audit_events: number;
+}
+
+export interface AdminUserRecord {
+  id: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  school_or_institution?: string | null;
+  is_suspended: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StorageUploadResult {
+  path: string;
+  publicUrl: string;
+  sizeBytes: number;
+  mimeType: string;
+}
+

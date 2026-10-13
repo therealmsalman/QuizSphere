@@ -11,6 +11,7 @@ import {
 } from '../types';
 import { DEMO_QUIZZES } from '../lib/mockData';
 import { gradeQuestion } from '../lib/gradingEngine';
+import { quizService } from './quizService';
 
 export interface JoinSessionResponse {
   session: LiveSession;
@@ -214,13 +215,17 @@ export const sessionService = {
       ? new Date(Date.now() + duration * 60 * 1000).toISOString()
       : undefined;
 
-    const quizInfo = DEMO_QUIZZES.find((q) => q.id === params.quizId);
-    const quizTitle = params.quizTitle || quizInfo?.title || 'Live Assessment';
+    const targetQuizId = params.quizId || (params as any).quiz_id;
+    const targetTeacherId = params.teacherId || (params as any).teacher_id;
+    const quizInfo =
+      (await quizService.getQuizById(targetQuizId)) ||
+      DEMO_QUIZZES.find((q) => q.id === targetQuizId);
+    const quizTitle = params.quizTitle || (params as any).quiz_title || quizInfo?.title || 'Live Assessment';
 
     if (isSupabaseConfigured) {
       try {
         const { data, error } = await supabase.rpc('create_live_session', {
-          p_quiz_id: params.quizId,
+          p_quiz_id: targetQuizId,
           p_mode: params.mode || 'student_paced',
           p_class_id: params.classId || null,
           p_duration_minutes: duration || null,
@@ -234,8 +239,8 @@ export const sessionService = {
           return {
             id: raw.session_id as string,
             room_code: raw.room_code as string,
-            teacher_id: params.teacherId,
-            quiz_id: params.quizId,
+            teacher_id: targetTeacherId,
+            quiz_id: targetQuizId,
             quiz_title: quizTitle,
             class_id: params.classId,
             mode: (raw.mode as SessionMode) || 'student_paced',
@@ -257,8 +262,8 @@ export const sessionService = {
     const newSession: LiveSession = {
       id: `sess-${Date.now()}`,
       room_code: code,
-      teacher_id: params.teacherId,
-      quiz_id: params.quizId,
+      teacher_id: targetTeacherId,
+      quiz_id: targetQuizId,
       quiz_title: quizTitle,
       class_id: params.classId,
       mode: params.mode || 'student_paced',
@@ -484,7 +489,10 @@ export const sessionService = {
     }
 
     // Sanitize questions (Strip is_correct and grading keys strictly)
-    const quiz = DEMO_QUIZZES.find((q) => q.id === session.quiz_id) || DEMO_QUIZZES[0]!;
+    const quiz =
+      (await quizService.getQuizById(session.quiz_id)) ||
+      DEMO_QUIZZES.find((q) => q.id === session.quiz_id) ||
+      DEMO_QUIZZES[0]!;
     const sanitizedQuestions: Question[] = (quiz.questions || []).map((q) => ({
       ...q,
       explanation: undefined, // Hidden during exam
@@ -546,6 +554,7 @@ export const sessionService = {
             question_id: questionId,
             selected_option_ids: payload.selected_option_ids || [],
             text_response: payload.text_response,
+            numeric_response: payload.numeric_response,
             matching_pairs: payload.matching_pairs,
             is_flagged_for_review: Boolean(payload.is_flagged_for_review),
             saved_at: new Date().toISOString(),
@@ -596,6 +605,7 @@ export const sessionService = {
       question_id: questionId,
       selected_option_ids: payload.selected_option_ids || [],
       text_response: payload.text_response,
+      numeric_response: payload.numeric_response,
       matching_pairs: payload.matching_pairs,
       is_flagged_for_review: Boolean(payload.is_flagged_for_review),
       saved_at: new Date().toISOString(),
@@ -654,7 +664,10 @@ export const sessionService = {
       throw new Error(`Attempt ${attemptId} not found.`);
     }
 
-    const quiz = DEMO_QUIZZES.find((q) => q.id === attempt.quiz_id) || DEMO_QUIZZES[0]!;
+    const quiz =
+      (await quizService.getQuizById(attempt.quiz_id)) ||
+      DEMO_QUIZZES.find((q) => q.id === attempt.quiz_id) ||
+      DEMO_QUIZZES[0]!;
     const answersMap = memoryAnswers.get(attemptId) || new Map();
 
     let totalScore = 0;
@@ -1078,7 +1091,9 @@ export const sessionService = {
 
     const attempt = memoryAttempts.get(targetAttemptId);
     const quiz = attempt
-      ? DEMO_QUIZZES.find((q) => q.id === attempt.quiz_id) || DEMO_QUIZZES[0]!
+      ? (await quizService.getQuizById(attempt.quiz_id)) ||
+        DEMO_QUIZZES.find((q) => q.id === attempt.quiz_id) ||
+        DEMO_QUIZZES[0]!
       : DEMO_QUIZZES[0]!;
     const question = quiz.questions?.find((q) => q.id === targetAnswer!.question_id);
     const maxMarks = question?.marks || 1;
@@ -1193,5 +1208,18 @@ export const sessionService = {
       answers: memoryAnswers,
       results: memoryResults,
     };
+  },
+
+  /**
+   * Resets all in-memory live session maps and re-seeds baseline data for tests.
+   */
+  resetMemoryStore() {
+    memorySessions.clear();
+    memoryParticipants.clear();
+    memoryAttempts.clear();
+    memoryAnswers.clear();
+    memoryResults.clear();
+    memorySessions.set(defaultDemoSession.id, { ...defaultDemoSession });
+    seedDemoData();
   },
 };

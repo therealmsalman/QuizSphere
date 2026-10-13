@@ -623,6 +623,72 @@ export interface Database {
         };
         Relationships: [];
       };
+      audit_events: {
+        Row: {
+          id: string;
+          actor_id: string | null;
+          actor_email: string | null;
+          event_type: string;
+          entity_name: string;
+          entity_id: string | null;
+          action: string;
+          payload: Json;
+          ip_address: string | null;
+          user_agent: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          actor_id?: string | null;
+          actor_email?: string | null;
+          event_type: string;
+          entity_name: string;
+          entity_id?: string | null;
+          action: string;
+          payload?: Json;
+          ip_address?: string | null;
+          user_agent?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          actor_id?: string | null;
+          actor_email?: string | null;
+          event_type?: string;
+          entity_name?: string;
+          entity_id?: string | null;
+          action?: string;
+          payload?: Json;
+          ip_address?: string | null;
+          user_agent?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      platform_settings: {
+        Row: {
+          key: string;
+          value: Json;
+          description: string | null;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          key: string;
+          value: Json;
+          description?: string | null;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          key?: string;
+          value?: Json;
+          description?: string | null;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -715,6 +781,56 @@ export interface Database {
           p_session_id: string;
         };
         Returns: Json;
+      };
+      admin_set_user_role: {
+        Args: {
+          p_target_user_id: string;
+          p_new_role: UserRole;
+        };
+        Returns: Json;
+      };
+      admin_set_user_status: {
+        Args: {
+          p_target_user_id: string;
+          p_is_suspended: boolean;
+        };
+        Returns: Json;
+      };
+      admin_terminate_session: {
+        Args: {
+          p_session_id: string;
+        };
+        Returns: Json;
+      };
+      admin_update_platform_setting: {
+        Args: {
+          p_key: string;
+          p_value: Json;
+        };
+        Returns: Json;
+      };
+      admin_get_platform_metrics: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      get_audit_events: {
+        Args: {
+          p_limit?: number;
+          p_offset?: number;
+          p_event_type?: string | null;
+          p_search?: string | null;
+        };
+        Returns: Json;
+      };
+      log_audit_event: {
+        Args: {
+          p_event_type: string;
+          p_entity_name: string;
+          p_entity_id: string;
+          p_action: string;
+          p_payload?: Json;
+        };
+        Returns: string;
       };
     };
     Enums: {

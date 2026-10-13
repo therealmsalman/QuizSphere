@@ -32,7 +32,7 @@ export const Navbar: React.FC = () => {
                 Quiz<span className="text-brand-600 dark:text-brand-400">Sphere</span>
               </span>
               <span className="hidden sm:inline-block ml-2 text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
-                Stage 2
+                Live
               </span>
             </div>
           </Link>
