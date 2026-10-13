@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Sparkles, Mail, Lock, LogIn, Info } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { Card, CardContent } from '../../components/common/Card';
@@ -8,22 +9,25 @@ import { isSupabaseConfigured } from '../../lib/supabase';
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('teacher@quizsphere.edu');
-  const [password, setPassword] = useState('demo-password-123');
-  const [isLoading, setIsLoading] = useState(false);
+  const [password, setPassword] = useState('teacher-secret-123');
+  const { signIn, error, isLoading, clearError, switchDemoRole } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const fromLocation = (location.state as { from?: { pathname: string } })?.from?.pathname || '/dashboard';
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
-
-    // Mock sign-in delay for Stage 1 demonstration
-    setTimeout(() => {
-      setIsLoading(false);
-      navigate('/dashboard');
-    }, 600);
+    clearError();
+    const result = await signIn(email.trim(), password);
+    if (result.success) {
+      navigate(fromLocation, { replace: true });
+    }
   };
 
   const handleQuickFill = (role: 'teacher' | 'student' | 'admin') => {
+    clearError();
+    switchDemoRole(role);
     if (role === 'teacher') {
       setEmail('teacher@quizsphere.edu');
       setPassword('teacher-secret-123');
@@ -62,8 +66,8 @@ export const LoginPage: React.FC = () => {
             <div>
               <p className="font-semibold">Local Demonstration Mode</p>
               <p className="text-brand-700 dark:text-brand-300 mt-0.5">
-                Supabase credentials not yet configured. You can use the demo buttons below to test
-                different authenticated layouts.
+                Supabase credentials not yet configured. Use quick-fill buttons below to preview
+                authenticated roles.
               </p>
             </div>
           </div>
@@ -72,6 +76,12 @@ export const LoginPage: React.FC = () => {
         <Card>
           <CardContent className="pt-6">
             <form onSubmit={handleSubmit} className="space-y-4">
+              {error && (
+                <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+                  {error}
+                </div>
+              )}
+
               <Input
                 label="Email Address"
                 type="email"
@@ -101,9 +111,12 @@ export const LoginPage: React.FC = () => {
                   />
                   <span>Remember this device</span>
                 </label>
-                <a href="#reset" className="text-brand-600 dark:text-brand-400 hover:underline">
+                <Link
+                  to="/forgot-password"
+                  className="text-brand-600 dark:text-brand-400 hover:underline"
+                >
                   Forgot password?
-                </a>
+                </Link>
               </div>
 
               <Button

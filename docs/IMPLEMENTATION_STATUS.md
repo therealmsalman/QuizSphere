@@ -15,8 +15,8 @@
 | Stage | Description | Status | Verification State |
 | :--- | :--- | :--- | :--- |
 | **Stage 1** | Foundation, Toolchain & Scaffolding | 🟢 Completed | ✅ Verified (`npm run build` & `npm run test` passing) |
-| **Stage 2** | Authentication, Profiles & Route Guards | 🟡 Next Up | Pending |
-| **Stage 3** | Quiz Builder & Question Banks | ⚪ Pending | Pending |
+| **Stage 2** | Authentication, Profiles & Route Guards | 🟢 Completed | ✅ Verified (Auth lifecycle, RLS migration, RBAC guards, 25 tests passing) |
+| **Stage 3** | Quiz Builder & Question Banks | 🟡 Next Up | Pending |
 | **Stage 4** | Virtual Classrooms & Session Engine | ⚪ Pending | Pending |
 | **Stage 5** | Student Assessment Arena & PIN Join | ⚪ Pending | Pending |
 | **Stage 6** | Real-Time Classroom Monitor & Live Matrix | ⚪ Pending | Pending |
@@ -43,12 +43,16 @@
 - [x] **Verification:** `npm run build` and `npm run test` succeed with 0 errors (8/8 tests passing).
 
 ### Stage 2: Authentication, Role Management & Navigation Guards
-- [ ] Create SQL migration for `profiles` table and role enforcement triggers (`admin`, `teacher`, `student`).
-- [ ] Implement `AuthContext` and custom `useAuth` hook.
-- [ ] Build Public Landing Page (`/`), Sign In (`/login`), Sign Up (`/register`), and Password Reset (`/reset-password`).
-- [ ] Build Profile Settings (`/settings`) and Help Page (`/help`).
-- [ ] Implement route guards (`RequireRole`, `ProtectedRoute`).
-- [ ] Unit test authentication state changes and route guards.
+- [x] Created SQL migration `20261013000001_initial_schema.sql` for `profiles`, `classes`, `class_memberships`, `quizzes`, `questions`, and `question_grading_keys`.
+- [x] Configured restrictive Row Level Security (RLS) policies and helper functions (`is_admin()`, `is_teacher()`, `get_user_role()`).
+- [x] Created secure procedure `set_user_role()` preventing privilege self-escalation.
+- [x] Generated strict TypeScript database types in `src/types/database.types.ts`.
+- [x] Implemented typed Supabase client reading `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
+- [x] Implemented `AuthContext` with registration, login, logout, session restoration, password recovery, and mock role switcher.
+- [x] Created `ProtectedRoute` and `RequireRole` route guards.
+- [x] Added `ForgotPasswordPage` and `ResetPasswordPage` views.
+- [x] Added automated unit tests for authentication and ownership permissions (25 tests passing).
+- [x] **Verification:** `npm run build` and `npm run test` succeed cleanly with 0 errors.
 
 ### Stage 3: Quiz Management, 9 Question Types & Question Banks
 - [ ] Write SQL migrations for `quizzes`, `questions`, `question_options`, `question_grading_keys`, `question_banks`, `bank_questions`.

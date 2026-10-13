@@ -1,9 +1,14 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import { ProtectedRoute } from './routes/ProtectedRoute';
+import { RequireRole } from './routes/RequireRole';
 import { AppLayout } from './components/layout/AppLayout';
 import { LandingPage } from './pages/landing/LandingPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { StudentJoinPage } from './pages/student/StudentJoinPage';
 import { ExaminationPage } from './pages/student/ExaminationPage';
 import { ResultsPage } from './pages/student/ResultsPage';
@@ -15,39 +20,115 @@ import { NotFoundPage } from './pages/NotFoundPage';
 
 export const App: React.FC = () => {
   return (
-    <BrowserRouter>
-      <Routes>
-        {/* Focused distraction-free student examination screen (no regular header/footer) */}
-        <Route path="/exam" element={<ExaminationPage />} />
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          {/* Focused distraction-free student examination arena */}
+          <Route path="/exam" element={<ExaminationPage />} />
 
-        {/* Standard application layout routes */}
-        <Route element={<AppLayout />}>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/join" element={<StudentJoinPage />} />
+          {/* Standard application layout routes */}
+          <Route element={<AppLayout />}>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/join" element={<StudentJoinPage />} />
 
-          {/* Teacher views */}
-          <Route path="/dashboard" element={<TeacherDashboardPage />} />
-          <Route path="/quizzes" element={<TeacherDashboardPage />} />
-          <Route path="/quizzes/new" element={<QuizEditorPage />} />
-          <Route path="/quizzes/:id/edit" element={<QuizEditorPage />} />
-          <Route path="/question-banks" element={<QuestionBankPage />} />
-          <Route path="/classes" element={<TeacherDashboardPage />} />
+            {/* Protected Teacher Views */}
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute>
+                  <RequireRole allowedRoles={['teacher', 'admin']}>
+                    <TeacherDashboardPage />
+                  </RequireRole>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/quizzes"
+              element={
+                <ProtectedRoute>
+                  <RequireRole allowedRoles={['teacher', 'admin']}>
+                    <TeacherDashboardPage />
+                  </RequireRole>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/quizzes/new"
+              element={
+                <ProtectedRoute>
+                  <RequireRole allowedRoles={['teacher', 'admin']}>
+                    <QuizEditorPage />
+                  </RequireRole>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/quizzes/:id/edit"
+              element={
+                <ProtectedRoute>
+                  <RequireRole allowedRoles={['teacher', 'admin']}>
+                    <QuizEditorPage />
+                  </RequireRole>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/question-banks"
+              element={
+                <ProtectedRoute>
+                  <RequireRole allowedRoles={['teacher', 'admin']}>
+                    <QuestionBankPage />
+                  </RequireRole>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/classes"
+              element={
+                <ProtectedRoute>
+                  <RequireRole allowedRoles={['teacher', 'admin']}>
+                    <TeacherDashboardPage />
+                  </RequireRole>
+                </ProtectedRoute>
+              }
+            />
 
-          {/* Results & Analytics */}
-          <Route path="/results/:sessionId" element={<ResultsPage />} />
-          <Route path="/results" element={<Navigate to="/results/demo-session" replace />} />
+            {/* Results & Scorecards */}
+            <Route path="/results/:sessionId" element={<ResultsPage />} />
+            <Route path="/results" element={<Navigate to="/results/demo-session" replace />} />
 
-          {/* Admin routes */}
-          <Route path="/admin" element={<AdminDashboardPage />} />
-          <Route path="/admin/*" element={<AdminDashboardPage />} />
+            {/* Protected Administrator Views */}
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute>
+                  <RequireRole allowedRoles={['admin']}>
+                    <AdminDashboardPage />
+                  </RequireRole>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/*"
+              element={
+                <ProtectedRoute>
+                  <RequireRole allowedRoles={['admin']}>
+                    <AdminDashboardPage />
+                  </RequireRole>
+                </ProtectedRoute>
+              }
+            />
 
-          {/* Fallback 404 */}
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+            {/* Fallback 404 */}
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 };
 

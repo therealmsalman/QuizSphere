@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sparkles, Mail, Lock, User, GraduationCap, School, UserPlus } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { Card, CardContent } from '../../components/common/Card';
@@ -11,17 +12,28 @@ export const RegisterPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<'teacher' | 'student'>('teacher');
   const [institution, setInstitution] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const { signUp, error, isLoading, clearError } = useAuth();
   const navigate = useNavigate();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
+    clearError();
 
-    setTimeout(() => {
-      setIsLoading(false);
-      navigate('/dashboard');
-    }, 600);
+    const result = await signUp({
+      email: email.trim(),
+      password,
+      fullName: fullName.trim(),
+      role,
+      institution: institution.trim() || undefined,
+    });
+
+    if (result.success) {
+      if (role === 'teacher') {
+        navigate('/dashboard');
+      } else {
+        navigate('/join');
+      }
+    }
   };
 
   return (
@@ -47,6 +59,12 @@ export const RegisterPage: React.FC = () => {
         <Card>
           <CardContent className="pt-6">
             <form onSubmit={handleSubmit} className="space-y-4">
+              {error && (
+                <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+                  {error}
+                </div>
+              )}
+
               {/* Role Selection */}
               <div>
                 <label className="block text-sm font-medium text-navy-800 dark:text-navy-200 mb-1.5">
