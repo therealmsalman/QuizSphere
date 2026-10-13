@@ -5,56 +5,62 @@ import {
   ArrowRight,
   User,
   ShieldAlert,
+  Loader2,
+  Sparkles,
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { Card, CardContent } from '../../components/common/Card';
-import { DEMO_LIVE_SESSION } from '../../lib/mockData';
+import { sessionService } from '../../services/sessionService';
+import { useAuth } from '../../context/AuthContext';
 
 export const StudentJoinPage: React.FC = () => {
   const [searchParams] = useSearchParams();
+  const { profile } = useAuth();
+  const navigate = useNavigate();
+
   const [roomCode, setRoomCode] = useState(searchParams.get('code') || '');
-  const [studentName, setStudentName] = useState('Alex Rivera');
+  const [studentName, setStudentName] = useState(
+    profile?.full_name || 'Alex Rivera'
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const navigate = useNavigate();
 
   useEffect(() => {
     const codeFromUrl = searchParams.get('code');
     if (codeFromUrl) {
       setRoomCode(codeFromUrl.toUpperCase());
     }
-  }, [searchParams]);
+    if (profile?.full_name) {
+      setStudentName(profile.full_name);
+    }
+  }, [searchParams, profile]);
 
-  const handleJoin = (e: React.FormEvent) => {
+  const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
 
     const formattedCode = roomCode.trim().toUpperCase();
     if (!formattedCode) {
-      setErrorMessage('Please enter a valid room PIN code.');
+      setErrorMessage('Please enter an active classroom room PIN.');
       return;
     }
 
     if (!studentName.trim()) {
-      setErrorMessage('Please provide your name to enter the assessment session.');
+      setErrorMessage('Please provide your name to enter the assessment.');
       return;
     }
 
     setIsLoading(true);
 
-    // Emulate server join validation
-    setTimeout(() => {
+    try {
+      const joinData = await sessionService.joinLiveSession(formattedCode, studentName.trim());
+      navigate('/exam', { state: joinData });
+    } catch (err) {
+      setErrorMessage((err as Error).message || 'Unable to join assessment session. Please verify PIN.');
+    } finally {
       setIsLoading(false);
-      // In Stage 1 demo, accept demo code BIO99 or any 4+ char code
-      if (formattedCode === DEMO_LIVE_SESSION.room_code || formattedCode.length >= 4) {
-        navigate('/exam');
-      } else {
-        setErrorMessage(
-          `Room "${formattedCode}" is currently inactive or invalid. Try demo code "${DEMO_LIVE_SESSION.room_code}".`
-        );
-      }
-    }, 500);
+    }
   };
 
   return (
@@ -68,7 +74,7 @@ export const StudentJoinPage: React.FC = () => {
             Join Assessment Arena
           </h1>
           <p className="text-sm text-navy-600 dark:text-navy-400">
-            Enter the room code provided by your instructor to begin.
+            Enter the room PIN code provided by your instructor to begin.
           </p>
         </div>
 
@@ -88,7 +94,7 @@ export const StudentJoinPage: React.FC = () => {
                     setRoomCode(e.target.value.toUpperCase());
                     setErrorMessage('');
                   }}
-                  placeholder="e.g. BIO99"
+                  placeholder="e.g. BIO101"
                   className="w-full text-center font-mono font-extrabold tracking-widest text-2xl py-3 rounded-xl border border-navy-300 dark:border-navy-700 bg-white dark:bg-navy-900 text-navy-950 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 placeholder:text-navy-300 dark:placeholder:text-navy-600 uppercase"
                 />
               </div>
@@ -101,14 +107,13 @@ export const StudentJoinPage: React.FC = () => {
                   setStudentName(e.target.value);
                   setErrorMessage('');
                 }}
+                placeholder="First & Last Name"
                 leftIcon={<User className="h-4 w-4" />}
-                placeholder="Alex Rivera"
-                helperText="This name will appear on the teacher's live monitor grid"
               />
 
               {errorMessage && (
-                <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-xs text-red-700 dark:text-red-300 flex items-start gap-2">
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
+                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300 flex items-start gap-2">
+                  <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>{errorMessage}</span>
                 </div>
               )}
@@ -117,24 +122,18 @@ export const StudentJoinPage: React.FC = () => {
                 type="submit"
                 variant="primary"
                 size="lg"
-                className="w-full shadow-md shadow-brand-500/20"
+                className="w-full"
                 isLoading={isLoading}
-                rightIcon={<ArrowRight className="h-4 w-4" />}
+                rightIcon={!isLoading ? <ArrowRight className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />}
               >
-                Enter Examination Room
+                {isLoading ? 'Verifying Classroom PIN...' : 'Enter Assessment'}
               </Button>
             </form>
 
-            <div className="pt-3 border-t border-navy-100 dark:border-navy-800 text-center">
-              <span className="text-xs text-navy-500 dark:text-navy-400">
-                Demo active room is{' '}
-                <button
-                  type="button"
-                  onClick={() => setRoomCode(DEMO_LIVE_SESSION.room_code)}
-                  className="font-mono font-bold text-brand-600 dark:text-brand-400 hover:underline"
-                >
-                  {DEMO_LIVE_SESSION.room_code}
-                </button>
+            <div className="pt-4 border-t border-navy-100 dark:border-navy-800 text-center">
+              <span className="text-xs text-navy-500 dark:text-navy-400 flex items-center justify-center gap-1">
+                <Sparkles className="h-3 w-3 text-teal-500" />
+                Active Demo Room available: <strong className="font-mono text-brand-600 dark:text-brand-400">BIO101</strong>
               </span>
             </div>
           </CardContent>

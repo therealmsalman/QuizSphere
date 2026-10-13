@@ -17,10 +17,10 @@
 | **Stage 1** | Foundation, Toolchain & Scaffolding | 🟢 Completed | ✅ Verified (`npm run build` & `npm run test` passing) |
 | **Stage 2** | Authentication, Profiles & Route Guards | 🟢 Completed | ✅ Verified (Auth lifecycle, RLS migration, RBAC guards, 25 tests passing) |
 | **Stage 3** | Quiz Builder, 9 Question Types & Question Banks | 🟢 Completed | ✅ Verified (55 tests passing, build passing, persistent editor, banks, duplicate, archive, JSON import/export, grading engine) |
-| **Stage 4** | Virtual Classrooms & Session Engine | 🟡 Next Up | Pending |
-| **Stage 5** | Student Assessment Arena & PIN Join | ⚪ Pending | Pending |
-| **Stage 6** | Real-Time Classroom Monitor & Live Matrix | ⚪ Pending | Pending |
-| **Stage 7** | Server-Side Grading Engine & Analytics | ⚪ Pending | Pending |
+| **Stage 4** | Live Sessions, Realtime, Waiting Rooms & Exam Arena | 🟢 Completed | ✅ Verified (63 tests passing, build passing, room codes, waiting room gate, student/teacher-paced modes, answer shielding, autosave, reconnection recovery, server deadlines, idempotent submissions) |
+| **Stage 5** | Live Matrix Monitoring & Realtime Presence | 🟡 Next Up | Pending |
+| **Stage 6** | Advanced Analytics, Export & Manual Grading | ⚪ Pending | Pending |
+| **Stage 7** | Class Management & Student Roster Portals | ⚪ Pending | Pending |
 | **Stage 8** | Administrator Controls & Audit Logging | ⚪ Pending | Pending |
 | **Stage 9** | Comprehensive Test Suite & Security Hardening | ⚪ Pending | Pending |
 | **Stage 10**| Production Polish & Deployment Docs | ⚪ Pending | Pending |
@@ -75,21 +75,43 @@
 - [x] Created comprehensive unit tests in `gradingEngine.test.ts`, `quizValidation.test.ts`, and `quizService.test.ts` (55 total passing tests).
 - [x] **Verification:** `npm run build` and `npm run test` succeed cleanly with 0 errors and 55 passing tests.
 
-### Stage 4: Class Management & Session Orchestration
-- [ ] Write SQL migrations for `classes`, `class_memberships`, and `live_sessions`.
-- [ ] Build Class Management dashboard (create class, manage student rosters, generate join codes).
-- [ ] Room Manager view for teachers: persistent room code generation, waiting room toggle, guest join toggle.
-- [ ] Session modes setup: *Teacher-Paced*, *Student-Paced*, and *Practice Mode*.
-- [ ] Session state machine stored procedures (`create_session`, `advance_question`, `end_session`, `release_results`).
-
-### Stage 5: Student Assessment Arena & Autosave Engine
-- [ ] Student join portal (`/join`) with room code PIN entry.
-- [ ] Waiting room view with live teacher approval/start indicator.
-- [ ] Distraction-free Examination Interface:
-  - Question counter, navigation palette, progress bar, countdown timer, flag for review, unanswered indicator.
-  - Autosave mechanism with local storage backup and recovery after refresh or network disconnection.
-- [ ] Question delivery RPC (`get_student_session_questions`) with zero answer key leakage.
-- [ ] Submission confirmation modal with review of unanswered and flagged questions.
+### Stage 4: Live Sessions, Realtime, Waiting Rooms & Exam Arena
+- [x] Created SQL migration `20261013000003_live_sessions_and_attempts.sql` with enums (`session_mode`, `session_status`, `attempt_status`), tables `live_sessions`, `participants`, `attempts`, `answers`, `results`, RLS policies, and server-authoritative stored procedures:
+  - `generate_room_code()`: collision-free 6-character uppercase PIN generator.
+  - `create_live_session(...)`: validates quiz ownership, creates session with deadline.
+  - `join_live_session(...)`: atomic participant registration, duplicate join/reconnection recovery, waiting room gate, deadline validation.
+  - `get_session_sanitized_questions(...)`: sanitizes question payloads (zero answer key or `is_correct` leakage to students).
+  - `autosave_answer(...)`: idempotent upsert into `answers`, enforces deadlines and active session status.
+  - `submit_attempt(...)`: atomic transaction, idempotent final grading, computes official marks on server.
+- [x] Generated TypeScript types in `src/types/database.types.ts` with PostgREST v2 compatibility (`Relationships: []`).
+- [x] Built `sessionService` (`src/services/sessionService.ts`) with dual-mode operation: Supabase RPCs with reactive offline/dev fallback store.
+- [x] Created automated test suite `tests/unit/sessionEngine.test.ts` (8 tests passing):
+  - Multi-user joins with distinct participant IDs and names.
+  - Zero leakage of answer keys or `is_correct` flags to students.
+  - Reconnection and autosaved answer recovery after refresh.
+  - Idempotent final submissions (duplicate submissions return identical scores).
+  - Server deadline enforcement (expired sessions reject answers and joins).
+  - Waiting room gating until teacher approval.
+  - Rejection of locked assessment sessions.
+  - Teacher-paced question stepping.
+- [x] Enhanced `StudentJoinPage` (`/join`) with PIN validation, loading states, error alerts, and state routing to `/exam`.
+- [x] Built focused `ExaminationPage` (`/exam`):
+  - Virtual Waiting Room with live polling for teacher admission / start signal.
+  - Synchronized countdown timer based on `expires_at` with urgency alerts.
+  - Question navigation palette with answered/unanswered and flagged review markers.
+  - Debounced autosaving with local storage backup.
+  - Reconnection answer restoration from `savedAnswers`.
+  - Teacher-Paced lock (syncs navigation to teacher's `current_question_index`).
+  - Submission confirmation modal with review of unanswered items.
+  - Post-exam scorecard presentation (showing score if released or withholding if private).
+- [x] Enhanced `TeacherDashboardPage` (`/dashboard`):
+  - "Launch Live Assessment" modal with quiz selection, flow modes (Student-Paced, Teacher-Paced, Practice), time limits, waiting room toggle, and auto-generated PIN.
+  - Active Room Controller Card with live status indicators (active, paused, waiting), large PIN badge with one-click copy, and live student counters.
+  - Teacher-Paced interactive stepper ("Prev Question", "Next Question", with prompt preview).
+  - Session status controls: "Start Assessment", "Pause Session", "Resume Session", "End Activity & Lock".
+  - Waiting Room Gate management: admit/decline individual students, or "Admit All".
+  - Direct "Launch Live" button on every quiz card in the assessments list.
+- [x] **Verification:** `npm run build` (0 TS errors, clean Vite production bundle) and `npm test` (63/63 passing tests across 9 test files).
 
 ### Stage 6: Real-Time Classroom & Live Monitor
 - [ ] Supabase Realtime channel setup (`room:{code}`) with Presence tracking.

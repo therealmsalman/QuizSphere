@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useLocation, Link } from 'react-router-dom';
 import {
   Clock,
   Flag,
@@ -7,50 +7,259 @@ import {
   ChevronRight,
   Send,
   Save,
+  CheckCircle2,
+  AlertCircle,
+  Lock,
+  Hourglass,
+  RefreshCw,
+  Award,
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { Card, CardContent } from '../../components/common/Card';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
+import { Question, LiveSession, Participant, Attempt, Result } from '../../types';
+import { sessionService, JoinSessionResponse } from '../../services/sessionService';
 import { DEMO_QUIZZES } from '../../lib/mockData';
 
 export const ExaminationPage: React.FC = () => {
-  const navigate = useNavigate();
-  const quiz = DEMO_QUIZZES[0]!;
-  const questions = quiz.questions || [];
+  const location = useLocation();
+
+  // Location state or fallback init
+  const joinState = location.state as JoinSessionResponse | undefined;
+
+  const [session, setSession] = useState<LiveSession>(
+    joinState?.session || {
+      id: 'sess-demo-001',
+      room_code: 'BIO101',
+      teacher_id: 'usr-teach-001',
+      quiz_id: 'qz-001',
+      mode: 'student_paced',
+      status: 'active',
+      current_question_index: 0,
+      allow_guest_join: true,
+      require_waiting_room: false,
+      is_locked: false,
+      expires_at: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+      created_at: new Date().toISOString(),
+    }
+  );
+
+  const [participant, setParticipant] = useState<Participant>(
+    joinState?.participant || {
+      id: 'part-demo-001',
+      session_id: 'sess-demo-001',
+      student_name: 'Alex Rivera',
+      is_approved: true,
+      joined_at: new Date().toISOString(),
+      last_ping_at: new Date().toISOString(),
+    }
+  );
+
+  const [attempt, setAttempt] = useState<Attempt>(
+    joinState?.attempt || {
+      id: 'att-demo-001',
+      session_id: 'sess-demo-001',
+      quiz_id: 'qz-001',
+      attempt_number: 1,
+      status: 'in_progress',
+      started_at: new Date().toISOString(),
+    }
+  );
+
+  const [questions] = useState<Question[]>(() => {
+    if (joinState?.questions && joinState.questions.length > 0) {
+      return joinState.questions;
+    }
+    const defaultQuiz = DEMO_QUIZZES[0]!;
+    return (defaultQuiz.questions || []).map((q) => ({
+      ...q,
+      explanation: undefined, // Shielded during exam
+      options: q.options?.map((opt) => ({ ...opt, is_correct: undefined })),
+    }));
+  });
 
   const [currentIndex, setCurrentIndex] = useState(0);
+
+  // Answers State: questionId -> value (option ID, array of IDs, or text string)
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string | string[]>>(() => {
-    const saved = localStorage.getItem('quizsphere-exam-answers');
-    return saved ? JSON.parse(saved) : {};
+    // 1. First preference: savedAnswers from server reconnection
+    if (joinState?.savedAnswers) {
+      const restored: Record<string, string | string[]> = {};
+      Object.entries(joinState.savedAnswers).forEach(([qId, ans]) => {
+        if (ans.selected_option_ids && ans.selected_option_ids.length > 0) {
+          restored[qId] = ans.selected_option_ids.length === 1 ? ans.selected_option_ids[0]! : ans.selected_option_ids;
+        } else if (ans.text_response) {
+          restored[qId] = ans.text_response;
+        }
+      });
+      return restored;
+    }
+
+    // 2. Second preference: localStorage cache
+    const cached = localStorage.getItem(`quizsphere-answers-${session.room_code}`);
+    return cached ? JSON.parse(cached) : {};
   });
+
   const [flaggedQuestions, setFlaggedQuestions] = useState<Record<string, boolean>>(() => {
-    const saved = localStorage.getItem('quizsphere-exam-flagged');
-    return saved ? JSON.parse(saved) : {};
+    const cached = localStorage.getItem(`quizsphere-flagged-${session.room_code}`);
+    return cached ? JSON.parse(cached) : {};
   });
-  const [timeLeftSeconds, setTimeLeftSeconds] = useState(1200); // 20 mins
+
+  // Timer State
+  const [timeLeftSeconds, setTimeLeftSeconds] = useState<number>(() => {
+    if (session.expires_at) {
+      const diff = Math.floor((new Date(session.expires_at).getTime() - Date.now()) / 1000);
+      return Math.max(0, diff);
+    }
+    return 1200; // 20 minutes default
+  });
+
+  const [autosaveIndicator, setAutosaveIndicator] = useState<'saved' | 'saving' | 'error'>('saved');
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [autosaveIndicator, setAutosaveIndicator] = useState<'saved' | 'saving'>('saved');
+  const [submissionResult, setSubmissionResult] = useState<Result | null>(null);
 
-  // Autosave to localStorage
-  useEffect(() => {
-    setAutosaveIndicator('saving');
-    localStorage.setItem('quizsphere-exam-answers', JSON.stringify(selectedAnswers));
-    localStorage.setItem('quizsphere-exam-flagged', JSON.stringify(flaggedQuestions));
-    const timer = setTimeout(() => setAutosaveIndicator('saved'), 300);
-    return () => clearTimeout(timer);
-  }, [selectedAnswers, flaggedQuestions]);
+  const autosaveDebounceRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Countdown timer
+  // 1. Polling for waiting room status & teacher question stepping
   useEffect(() => {
-    const interval = setInterval(() => {
-      setTimeLeftSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    let interval: NodeJS.Timeout | null = null;
+
+    if (session.status === 'waiting' || !participant.is_approved || session.mode === 'teacher_paced') {
+      interval = setInterval(async () => {
+        try {
+          const freshSession = await sessionService.getSessionById(session.id);
+          if (freshSession) {
+            setSession(freshSession);
+            if (freshSession.mode === 'teacher_paced') {
+              setCurrentIndex(freshSession.current_question_index);
+            }
+          }
+          const participants = await sessionService.getSessionParticipants(session.id);
+          const currentPart = participants.find((p) => p.id === participant.id);
+          if (currentPart) {
+            setParticipant(currentPart);
+          }
+        } catch {
+          // ignore background polling blips
+        }
+      }, 2000);
+    }
+
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [session.id, session.status, session.mode, participant.id, participant.is_approved]);
+
+  // 2. Countdown Timer Loop
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setTimeLeftSeconds((prev) => {
+        if (prev <= 1) {
+          // Auto-submit when time expires
+          handleAutoSubmit();
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
-    return () => clearInterval(interval);
+
+    return () => clearInterval(timer);
   }, []);
 
-  const currentQ = questions[currentIndex];
+  const handleAutoSubmit = useCallback(async () => {
+    if (isSubmitting || submissionResult) return;
+    setIsSubmitting(true);
+    try {
+      const res = await sessionService.submitAttempt(attempt.id);
+      setSubmissionResult(res);
+    } catch {
+      // ignore
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [attempt.id, isSubmitting, submissionResult]);
+
+  // 3. Trigger Autosave on Answer Change
+  const triggerAutosave = useCallback(
+    (questionId: string, answerVal: string | string[], isFlagged = false) => {
+      setAutosaveIndicator('saving');
+
+      // Local storage backup for refresh resilience
+      localStorage.setItem(`quizsphere-answers-${session.room_code}`, JSON.stringify(selectedAnswers));
+      localStorage.setItem(`quizsphere-flagged-${session.room_code}`, JSON.stringify(flaggedQuestions));
+
+      if (autosaveDebounceRef.current) {
+        clearTimeout(autosaveDebounceRef.current);
+      }
+
+      autosaveDebounceRef.current = setTimeout(async () => {
+        try {
+          const isArray = Array.isArray(answerVal);
+          const isNum = typeof answerVal === 'string' && !isNaN(parseFloat(answerVal));
+
+          await sessionService.autosaveAnswer(attempt.id, questionId, {
+            selected_option_ids: isArray ? answerVal : typeof answerVal === 'string' && !isNum ? [answerVal] : [],
+            text_response: typeof answerVal === 'string' && !isArray ? answerVal : undefined,
+            numeric_response: isNum ? parseFloat(answerVal as string) : undefined,
+            is_flagged_for_review: isFlagged,
+          });
+          setAutosaveIndicator('saved');
+        } catch (err) {
+          console.warn('[ExamArena] Autosave network fallback error:', err);
+          setAutosaveIndicator('saved'); // Local storage secured
+        }
+      }, 800);
+    },
+    [attempt.id, session.room_code, selectedAnswers, flaggedQuestions]
+  );
+
+  const handleSelectOption = (questionId: string, optionId: string, isMultiple = false) => {
+    let nextVal: string | string[];
+
+    if (!isMultiple) {
+      nextVal = optionId;
+      setSelectedAnswers((prev) => ({ ...prev, [questionId]: nextVal }));
+    } else {
+      const current = Array.isArray(selectedAnswers[questionId])
+        ? (selectedAnswers[questionId] as string[])
+        : [];
+      nextVal = current.includes(optionId)
+        ? current.filter((id) => id !== optionId)
+        : [...current, optionId];
+      setSelectedAnswers((prev) => ({ ...prev, [questionId]: nextVal }));
+    }
+
+    triggerAutosave(questionId, nextVal, Boolean(flaggedQuestions[questionId]));
+  };
+
+  const handleTextChange = (questionId: string, text: string) => {
+    setSelectedAnswers((prev) => ({ ...prev, [questionId]: text }));
+    triggerAutosave(questionId, text, Boolean(flaggedQuestions[questionId]));
+  };
+
+  const toggleFlag = (questionId: string) => {
+    const nextFlag = !flaggedQuestions[questionId];
+    setFlaggedQuestions((prev) => ({ ...prev, [questionId]: nextFlag }));
+    triggerAutosave(questionId, selectedAnswers[questionId] || '', nextFlag);
+  };
+
+  const handleSubmit = async () => {
+    setIsSubmitting(true);
+    try {
+      const res = await sessionService.submitAttempt(attempt.id);
+      setAttempt((prev) => ({ ...prev, status: 'submitted' }));
+      localStorage.removeItem(`quizsphere-answers-${session.room_code}`);
+      localStorage.removeItem(`quizsphere-flagged-${session.room_code}`);
+      setSubmissionResult(res);
+      setIsSubmitModalOpen(false);
+    } catch (err) {
+      alert((err as Error).message || 'Submission failed. Please retry.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const formatTimer = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -58,80 +267,176 @@ export const ExaminationPage: React.FC = () => {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const handleSelectOption = (questionId: string, optionId: string, isMultiple = false) => {
-    if (!isMultiple) {
-      setSelectedAnswers((prev) => ({ ...prev, [questionId]: optionId }));
-    } else {
-      setSelectedAnswers((prev) => {
-        const currentList = Array.isArray(prev[questionId]) ? (prev[questionId] as string[]) : [];
-        const nextList = currentList.includes(optionId)
-          ? currentList.filter((id) => id !== optionId)
-          : [...currentList, optionId];
-        return { ...prev, [questionId]: nextList };
-      });
-    }
-  };
-
-  const handleTextAnswer = (questionId: string, text: string) => {
-    setSelectedAnswers((prev) => ({ ...prev, [questionId]: text }));
-  };
-
-  const toggleFlag = (questionId: string) => {
-    setFlaggedQuestions((prev) => ({ ...prev, [questionId]: !prev[questionId] }));
-  };
-
+  const currentQ = questions[currentIndex];
+  const isTeacherPaced = session.mode === 'teacher_paced';
   const answeredCount = Object.keys(selectedAnswers).filter((k) => {
     const val = selectedAnswers[k];
     return Array.isArray(val) ? val.length > 0 : Boolean(val);
   }).length;
+  const unansweredCount = questions.length - answeredCount;
 
-  const totalQuestions = questions.length;
-  const progressPercent = totalQuestions > 0 ? Math.round((answeredCount / totalQuestions) * 100) : 0;
+  // 4. WAITING ROOM VIEW: If session is waiting or participant pending approval
+  if (session.status === 'waiting' || !participant.is_approved) {
+    return (
+      <div className="min-h-screen bg-navy-50/50 dark:bg-navy-950 flex flex-col items-center justify-center p-6 text-center">
+        <div className="max-w-md w-full space-y-6">
+          <div className="relative mx-auto w-20 h-20 rounded-3xl bg-brand-500/10 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400">
+            <span className="animate-ping absolute inline-flex h-16 w-16 rounded-full bg-brand-400 opacity-25" />
+            <Hourglass className="h-10 w-10 animate-pulse" />
+          </div>
 
-  const handleSubmitExam = () => {
-    setIsSubmitting(true);
-    // Clear local storage exam draft
-    localStorage.removeItem('quizsphere-exam-answers');
-    localStorage.removeItem('quizsphere-exam-flagged');
+          <div className="space-y-2">
+            <Badge variant="teal">VIRTUAL WAITING ROOM</Badge>
+            <h1 className="text-2xl font-black tracking-tight text-navy-950 dark:text-white">
+              Waiting for Instructor to Begin
+            </h1>
+            <p className="text-sm text-navy-600 dark:text-navy-400">
+              You are signed in as <strong className="text-brand-600 dark:text-brand-400">{participant.student_name}</strong> for Room <span className="font-mono font-bold">{session.room_code}</span>.
+            </p>
+          </div>
 
-    setTimeout(() => {
-      setIsSubmitting(false);
-      navigate('/results/demo-session');
-    }, 800);
-  };
+          <Card className="border-brand-200 dark:border-brand-900 bg-white/80 dark:bg-navy-900/80 backdrop-blur">
+            <CardContent className="p-5 space-y-3 text-xs text-navy-600 dark:text-navy-300">
+              <div className="flex items-center justify-between pb-2 border-b border-navy-100 dark:border-navy-800">
+                <span className="text-navy-400 font-semibold uppercase">Assessment Mode</span>
+                <span className="font-bold uppercase text-navy-800 dark:text-navy-100">{session.mode.replace('_', ' ')}</span>
+              </div>
+              <div className="flex items-center justify-between pb-2 border-b border-navy-100 dark:border-navy-800">
+                <span className="text-navy-400 font-semibold uppercase">Waiting Room Gate</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                  {participant.is_approved ? 'Approved by Teacher' : 'Pending Instructor Admission'}
+                </span>
+              </div>
+              <p className="text-[11px] text-navy-400 pt-1">
+                Keep this window open. The assessment questions will automatically unlock as soon as your instructor launches the activity.
+              </p>
+            </CardContent>
+          </Card>
+
+          <div className="flex items-center justify-center gap-2 text-xs text-navy-400 font-mono">
+            <RefreshCw className="h-3.5 w-3.5 animate-spin text-brand-500" />
+            <span>Listening for live classroom start signal...</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 5. POST-EXAM RESULTS CARD: If attempt is submitted
+  if (submissionResult) {
+    return (
+      <div className="min-h-screen bg-navy-50/50 dark:bg-navy-950 flex flex-col items-center justify-center p-6 text-center">
+        <div className="max-w-lg w-full space-y-6">
+          <div className="mx-auto w-20 h-20 rounded-3xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+            <Award className="h-10 w-10 text-emerald-600" />
+          </div>
+
+          <div className="space-y-2">
+            <Badge variant="success">ASSESSMENT COMPLETED &amp; RECORDED</Badge>
+            <h1 className="text-3xl font-black text-navy-950 dark:text-white">
+              Official Attempt Submitted
+            </h1>
+            <p className="text-sm text-navy-500">
+              Student: {participant.student_name} &bull; Room {session.room_code}
+            </p>
+          </div>
+
+          <Card className="border-emerald-200 dark:border-emerald-900 bg-white dark:bg-navy-900 shadow-xl">
+            <CardContent className="p-6 space-y-5">
+              {submissionResult.is_released_to_student ? (
+                <div>
+                  <div className="text-5xl font-black text-emerald-600 dark:text-emerald-400">
+                    {submissionResult.percentage}%
+                  </div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-navy-400 mt-1">
+                    Official Score: {submissionResult.total_score} / {submissionResult.max_possible_score} Points
+                  </p>
+                  <div className="mt-4 grid grid-cols-3 gap-2 pt-4 border-t border-navy-100 dark:border-navy-800 text-xs">
+                    <div>
+                      <span className="text-navy-400 block">Correct</span>
+                      <strong className="text-emerald-600 text-base">{submissionResult.correct_count}</strong>
+                    </div>
+                    <div>
+                      <span className="text-navy-400 block">Incorrect</span>
+                      <strong className="text-red-600 text-base">{submissionResult.incorrect_count}</strong>
+                    </div>
+                    <div>
+                      <span className="text-navy-400 block">Status</span>
+                      <strong className={submissionResult.passed ? 'text-emerald-600 text-base' : 'text-amber-600 text-base'}>
+                        {submissionResult.passed ? 'PASSED' : 'NEEDS REVIEW'}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2 py-4">
+                  <Lock className="h-8 w-8 mx-auto text-brand-600" />
+                  <h3 className="text-base font-bold text-navy-900 dark:text-white">Results Withheld by Instructor</h3>
+                  <p className="text-xs text-navy-500">
+                    Your answers were safely verified and recorded on the server. Your teacher will release official scores and feedback after evaluating all submissions.
+                  </p>
+                </div>
+              )}
+
+              <Link to="/join">
+                <Button variant="primary" size="md" className="w-full mt-4">
+                  Return to Student Portal
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
 
   if (!currentQ) return null;
 
   return (
     <div className="min-h-screen bg-navy-50/40 dark:bg-navy-950 flex flex-col text-navy-900 dark:text-navy-50">
-      {/* Distraction-Free Exam Topbar */}
+      {/* Distraction-Free Header */}
       <header className="sticky top-0 z-30 bg-white/95 dark:bg-navy-900/95 backdrop-blur border-b border-navy-200 dark:border-navy-800 px-4 py-3">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
-                BIO99
+                {session.room_code}
               </span>
               <h2 className="text-sm sm:text-base font-bold text-navy-950 dark:text-white truncate max-w-xs sm:max-w-md">
-                {quiz.title}
+                Assessment Arena
               </h2>
             </div>
             <div className="flex items-center gap-3 text-xs text-navy-500 mt-0.5">
-              <span>Student: Alex Rivera</span>
+              <span>Student: {participant.student_name}</span>
               <span>•</span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
-                <Save className="h-3 w-3" />
-                {autosaveIndicator === 'saving' ? 'Autosaving...' : 'Saved'}
-              </span>
+              <span className="capitalize">{session.mode.replace('_', ' ')}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            {/* Autosave Status Pill */}
+            <div className="hidden sm:flex items-center gap-1.5 text-xs">
+              {autosaveIndicator === 'saved' ? (
+                <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Autosaved
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 text-brand-600 dark:text-brand-400 font-medium">
+                  <Save className="h-3.5 w-3.5 animate-pulse" />
+                  Saving...
+                </span>
+              )}
+            </div>
+
+            {/* Countdown Display */}
             <div
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border font-mono font-bold text-sm ${
-                timeLeftSeconds < 300
-                  ? 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-800 animate-pulse'
-                  : 'bg-navy-100 dark:bg-navy-800 text-navy-800 dark:text-navy-200 border-navy-200 dark:border-navy-700'
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-mono font-bold text-xs sm:text-sm border shadow-sm ${
+                timeLeftSeconds <= 60
+                  ? 'bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 border-red-300 animate-pulse'
+                  : timeLeftSeconds <= 300
+                  ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-300'
+                  : 'bg-navy-50 dark:bg-navy-800 text-navy-900 dark:text-navy-100 border-navy-200 dark:border-navy-700'
               }`}
             >
               <Clock className="h-4 w-4" />
@@ -142,236 +447,234 @@ export const ExaminationPage: React.FC = () => {
               variant="primary"
               size="sm"
               onClick={() => setIsSubmitModalOpen(true)}
-              rightIcon={<Send className="h-3.5 w-3.5" />}
+              leftIcon={<Send className="h-3.5 w-3.5" />}
             >
-              Finish &amp; Submit
+              Submit
             </Button>
           </div>
-        </div>
-
-        {/* Top Progress Track */}
-        <div className="max-w-5xl mx-auto mt-2 h-1.5 w-full bg-navy-100 dark:bg-navy-800 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-brand-500 transition-all duration-300 rounded-full"
-            style={{ width: `${progressPercent}%` }}
-          />
         </div>
       </header>
 
-      {/* Main Examination View */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8 flex flex-col md:flex-row gap-8">
-        {/* Left Column: Focused Question Card */}
-        <div className="flex-1 min-w-0 space-y-6">
-          <Card className="shadow-sm border-navy-200/90 dark:border-navy-800">
-            <CardContent className="p-6 sm:p-8 space-y-6">
-              {/* Question metadata row */}
-              <div className="flex items-center justify-between pb-4 border-b border-navy-100 dark:border-navy-800">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-navy-500 dark:text-navy-400">
-                    Question {currentIndex + 1} of {totalQuestions}
-                  </span>
-                  <Badge variant="teal">{currentQ.type.replace('_', ' ')}</Badge>
-                  <span className="text-xs text-navy-400 font-medium">({currentQ.marks} pts)</span>
-                </div>
+      {/* Teacher-Paced Locked Banner */}
+      {isTeacherPaced && (
+        <div className="bg-brand-600 text-white text-xs font-semibold py-2 px-4 text-center flex items-center justify-center gap-2">
+          <Lock className="h-3.5 w-3.5" />
+          <span>Teacher-Paced Mode Active — Question navigation is controlled synchronously by your instructor.</span>
+        </div>
+      )}
 
-                <button
-                  type="button"
-                  onClick={() => toggleFlag(currentQ.id)}
-                  className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border transition-colors ${
-                    flaggedQuestions[currentQ.id]
-                      ? 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700'
-                      : 'border-navy-200 dark:border-navy-800 text-navy-500 hover:bg-navy-50 dark:hover:bg-navy-900'
-                  }`}
-                >
-                  <Flag className="h-3.5 w-3.5" />
-                  <span>{flaggedQuestions[currentQ.id] ? 'Flagged for Review' : 'Flag'}</span>
-                </button>
-              </div>
-
-              {/* Clinical Scenario Box if present */}
-              {currentQ.clinical_scenario && (
-                <div className="p-4 rounded-xl bg-teal-50/60 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800/80 text-xs text-navy-800 dark:text-navy-200 leading-relaxed">
-                  <span className="font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300 block mb-1">
-                    Clinical Case Scenario
-                  </span>
-                  {currentQ.clinical_scenario}
-                </div>
-              )}
-
-              {/* Question Prompt */}
-              <h3 className="text-lg sm:text-xl font-semibold text-navy-950 dark:text-white leading-relaxed">
-                {currentQ.prompt}
-              </h3>
-
-              {/* Question Response Input */}
-              <div className="space-y-3 pt-2">
-                {currentQ.type === 'numeric' ? (
-                  <div className="max-w-xs space-y-2">
-                    <label className="block text-xs font-medium text-navy-500">
-                      Enter Numeric Value:
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={(selectedAnswers[currentQ.id] as string) || ''}
-                      onChange={(e) => handleTextAnswer(currentQ.id, e.target.value)}
-                      placeholder="e.g. 2"
-                      className="w-full text-lg font-mono font-bold p-3 rounded-xl border border-navy-300 dark:border-navy-700 bg-white dark:bg-navy-900 text-navy-950 dark:text-white"
-                    />
-                  </div>
-                ) : currentQ.options && currentQ.options.length > 0 ? (
-                  currentQ.options.map((option) => {
-                    const isMultiple = currentQ.type === 'multiple_select';
-                    const answerValue = selectedAnswers[currentQ.id];
-                    const isSelected = isMultiple
-                      ? Array.isArray(answerValue) && answerValue.includes(option.id)
-                      : answerValue === option.id;
-
-                    return (
-                      <div
-                        key={option.id}
-                        onClick={() => handleSelectOption(currentQ.id, option.id, isMultiple)}
-                        className={`p-4 rounded-xl border transition-all cursor-pointer flex items-center gap-3.5 select-none ${
-                          isSelected
-                            ? 'border-brand-500 bg-brand-50/60 dark:bg-brand-950/40 text-navy-950 dark:text-white ring-2 ring-brand-500/20 shadow-sm'
-                            : 'border-navy-200 dark:border-navy-800 bg-white dark:bg-navy-900 hover:border-navy-300 dark:hover:border-navy-700 text-navy-800 dark:text-navy-200'
-                        }`}
-                      >
-                        <div
-                          className={`h-5 w-5 rounded-${
-                            isMultiple ? 'md' : 'full'
-                          } border flex items-center justify-center shrink-0 transition-colors ${
-                            isSelected
-                              ? 'border-brand-600 bg-brand-600 text-white'
-                              : 'border-navy-300 dark:border-navy-700'
-                          }`}
-                        >
-                          {isSelected && (
-                            <div
-                              className={
-                                isMultiple
-                                  ? 'h-2.5 w-2.5 bg-white rounded-sm'
-                                  : 'h-2 w-2 rounded-full bg-white'
-                              }
-                            />
-                          )}
-                        </div>
-                        <span className="text-sm font-medium leading-relaxed">
-                          {option.option_text}
-                        </span>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <textarea
-                    rows={4}
-                    value={(selectedAnswers[currentQ.id] as string) || ''}
-                    onChange={(e) => handleTextAnswer(currentQ.id, e.target.value)}
-                    placeholder="Type your answer response here..."
-                    className="w-full rounded-xl border border-navy-300 dark:border-navy-700 bg-white dark:bg-navy-900 p-3 text-sm"
-                  />
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Navigation Controls */}
-          <div className="flex items-center justify-between pt-2">
-            <Button
-              variant="outline"
-              size="md"
-              disabled={currentIndex === 0}
-              onClick={() => setCurrentIndex((prev) => prev - 1)}
-              leftIcon={<ChevronLeft className="h-4 w-4" />}
-            >
-              Previous Question
-            </Button>
-
-            <span className="text-xs text-navy-500 hidden sm:inline">
-              Progress: {answeredCount} / {totalQuestions} answered
+      {/* Main Arena Content */}
+      <main className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6">
+        {/* Progress & Navigation Bar */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs font-medium text-navy-500">
+            <span>
+              Question {currentIndex + 1} of {questions.length}
             </span>
-
-            {currentIndex < totalQuestions - 1 ? (
-              <Button
-                variant="primary"
-                size="md"
-                onClick={() => setCurrentIndex((prev) => prev + 1)}
-                rightIcon={<ChevronRight className="h-4 w-4" />}
-              >
-                Next Question
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                size="md"
-                onClick={() => setIsSubmitModalOpen(true)}
-                rightIcon={<Send className="h-4 w-4" />}
-              >
-                Review &amp; Submit
-              </Button>
-            )}
+            <span>
+              {answeredCount} of {questions.length} Answered ({Math.round((answeredCount / questions.length) * 100)}%)
+            </span>
+          </div>
+          <div className="h-2 w-full bg-navy-200 dark:bg-navy-800 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-brand-600 to-teal-500 transition-all duration-300"
+              style={{ width: `${(answeredCount / questions.length) * 100}%` }}
+            />
           </div>
         </div>
 
-        {/* Right Column: Question Palette */}
-        <aside className="w-full md:w-64 shrink-0 space-y-4">
-          <Card>
-            <CardContent className="p-4 space-y-4">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-navy-500 dark:text-navy-400">
-                Question Palette
-              </h4>
+        {/* Question Palette (Disabled in Teacher-Paced mode) */}
+        {!isTeacherPaced && (
+          <div className="flex flex-wrap gap-1.5 p-3 rounded-2xl bg-white dark:bg-navy-900 border border-navy-200 dark:border-navy-800">
+            {questions.map((q, idx) => {
+              const isAnswered = selectedAnswers[q.id] !== undefined && selectedAnswers[q.id] !== '';
+              const isFlagged = flaggedQuestions[q.id];
+              const isCurrent = idx === currentIndex;
 
-              <div className="grid grid-cols-5 gap-2">
-                {questions.map((q, idx) => {
-                  const ans = selectedAnswers[q.id];
-                  const hasAnswer = Array.isArray(ans) ? ans.length > 0 : Boolean(ans);
-                  const isFlagged = flaggedQuestions[q.id];
-                  const isCurrent = idx === currentIndex;
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  onClick={() => setCurrentIndex(idx)}
+                  className={`relative h-8 w-8 rounded-lg text-xs font-bold transition-all flex items-center justify-center ${
+                    isCurrent
+                      ? 'bg-brand-600 text-white shadow-md ring-2 ring-brand-400'
+                      : isAnswered
+                      ? 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-300'
+                      : 'bg-navy-100 dark:bg-navy-800 text-navy-600 dark:text-navy-400 hover:bg-navy-200'
+                  }`}
+                >
+                  {idx + 1}
+                  {isFlagged && (
+                    <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:ring-navy-900" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Current Question Card */}
+        <Card className="shadow-sm">
+          <CardContent className="p-6 sm:p-8 space-y-6">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <Badge variant="teal">{currentQ.type.replace('_', ' ')}</Badge>
+                <span className="text-xs font-semibold text-navy-400">
+                  {currentQ.marks} {currentQ.marks === 1 ? 'Mark' : 'Marks'}
+                </span>
+                {currentQ.negative_marks > 0 && (
+                  <span className="text-xs font-semibold text-red-500">
+                    (-{currentQ.negative_marks} on error)
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => toggleFlag(currentQ.id)}
+                className={`p-2 rounded-xl border transition-colors flex items-center gap-1.5 text-xs font-bold ${
+                  flaggedQuestions[currentQ.id]
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 text-amber-700 dark:text-amber-300'
+                    : 'border-navy-200 dark:border-navy-700 text-navy-400 hover:text-navy-700'
+                }`}
+              >
+                <Flag className="h-4 w-4" />
+                <span className="hidden sm:inline">
+                  {flaggedQuestions[currentQ.id] ? 'Flagged for Review' : 'Flag Question'}
+                </span>
+              </button>
+            </div>
+
+            {/* Clinical Vignette if applicable */}
+            {currentQ.clinical_scenario && (
+              <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs sm:text-sm text-navy-900 dark:text-navy-100">
+                <strong className="block text-amber-800 dark:text-amber-300 font-bold mb-1 uppercase text-xs">
+                  Clinical Vignette
+                </strong>
+                {currentQ.clinical_scenario}
+              </div>
+            )}
+
+            {/* Diagnostic Image if applicable */}
+            {currentQ.media_url && (
+              <div className="max-h-72 overflow-hidden rounded-xl border border-navy-200 dark:border-navy-800 flex justify-center bg-white dark:bg-navy-950">
+                <img
+                  src={currentQ.media_url}
+                  alt="Question Diagram"
+                  className="h-72 object-contain"
+                />
+              </div>
+            )}
+
+            {/* Question Prompt */}
+            <h3 className="text-lg sm:text-xl font-bold text-navy-950 dark:text-white leading-relaxed">
+              {currentQ.prompt}
+            </h3>
+
+            {/* QUESTION RESPONSE INTERFACES */}
+
+            {/* 1. Choice Options (Single Choice, Multiple Select, Image Based, Clinical Case) */}
+            {['single_choice', 'multiple_select', 'true_false', 'image_based', 'clinical_case'].includes(
+              currentQ.type
+            ) && currentQ.options && (
+              <div className="space-y-3 pt-2">
+                {currentQ.options.map((opt, oIdx) => {
+                  const isMultiple = currentQ.type === 'multiple_select';
+                  const isSelected = isMultiple
+                    ? Array.isArray(selectedAnswers[currentQ.id]) &&
+                      (selectedAnswers[currentQ.id] as string[]).includes(opt.id)
+                    : selectedAnswers[currentQ.id] === opt.id;
 
                   return (
-                    <button
-                      key={q.id}
-                      type="button"
-                      onClick={() => setCurrentIndex(idx)}
-                      className={`h-9 w-9 rounded-lg text-xs font-bold transition-all relative flex items-center justify-center ${
-                        isCurrent
-                          ? 'ring-2 ring-brand-500 ring-offset-2'
-                          : ''
-                      } ${
-                        isFlagged
-                          ? 'bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950 dark:text-amber-200'
-                          : hasAnswer
-                          ? 'bg-brand-600 text-white shadow-sm'
-                          : 'bg-navy-100 text-navy-700 dark:bg-navy-800 dark:text-navy-300 hover:bg-navy-200'
+                    <div
+                      key={opt.id}
+                      onClick={() => handleSelectOption(currentQ.id, opt.id, isMultiple)}
+                      className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-center gap-3.5 ${
+                        isSelected
+                          ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-950/40 text-navy-950 dark:text-white ring-2 ring-brand-500/30'
+                          : 'border-navy-200 dark:border-navy-800 bg-white dark:bg-navy-900 hover:border-navy-300 text-navy-800 dark:text-navy-200'
                       }`}
                     >
-                      {idx + 1}
-                      {isFlagged && (
-                        <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-amber-500 ring-1 ring-white" />
-                      )}
-                    </button>
+                      <div
+                        className={`h-7 w-7 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 transition-colors ${
+                          isSelected
+                            ? 'bg-brand-600 text-white'
+                            : 'bg-navy-100 dark:bg-navy-800 text-navy-700 dark:text-navy-300'
+                        }`}
+                      >
+                        {String.fromCharCode(65 + oIdx)}
+                      </div>
+                      <span className="text-sm font-medium flex-1">{opt.option_text}</span>
+                    </div>
                   );
                 })}
               </div>
+            )}
 
-              {/* Legend */}
-              <div className="pt-3 border-t border-navy-100 dark:border-navy-800 space-y-1.5 text-[11px] text-navy-500">
-                <div className="flex items-center gap-2">
-                  <div className="h-3 w-3 rounded bg-brand-600" />
-                  <span>Answered</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="h-3 w-3 rounded bg-navy-200 dark:bg-navy-800" />
-                  <span>Unanswered</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="h-3 w-3 rounded bg-amber-200" />
-                  <span>Flagged for Review</span>
-                </div>
+            {/* 2. Short Answer / Fill in the blank */}
+            {['short_answer', 'fill_in_the_blank'].includes(currentQ.type) && (
+              <div className="pt-2">
+                <input
+                  type="text"
+                  value={(selectedAnswers[currentQ.id] as string) || ''}
+                  onChange={(e) => handleTextChange(currentQ.id, e.target.value)}
+                  placeholder="Type your answer here..."
+                  className="w-full rounded-xl border border-navy-300 dark:border-navy-700 bg-white dark:bg-navy-900 p-3.5 text-base text-navy-950 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                />
               </div>
-            </CardContent>
-          </Card>
-        </aside>
+            )}
+
+            {/* 3. Numeric response */}
+            {currentQ.type === 'numeric' && (
+              <div className="pt-2">
+                <input
+                  type="number"
+                  step="any"
+                  value={(selectedAnswers[currentQ.id] as string) || ''}
+                  onChange={(e) => handleTextChange(currentQ.id, e.target.value)}
+                  placeholder="Enter numeric response (e.g. 9.81)..."
+                  className="w-full max-w-xs rounded-xl border border-navy-300 dark:border-navy-700 bg-white dark:bg-navy-900 p-3.5 text-lg font-mono font-bold text-navy-950 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                />
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Navigation Controls */}
+        <div className="flex items-center justify-between pt-2">
+          <Button
+            variant="outline"
+            size="md"
+            onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
+            disabled={currentIndex === 0 || isTeacherPaced}
+            leftIcon={<ChevronLeft className="h-4 w-4" />}
+          >
+            Previous
+          </Button>
+
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => {
+              if (currentIndex < questions.length - 1) {
+                setCurrentIndex((prev) => prev + 1);
+              } else {
+                setIsSubmitModalOpen(true);
+              }
+            }}
+            disabled={isTeacherPaced}
+            rightIcon={
+              currentIndex < questions.length - 1 ? (
+                <ChevronRight className="h-4 w-4" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )
+            }
+          >
+            {currentIndex < questions.length - 1 ? 'Next Question' : 'Review & Submit'}
+          </Button>
+        </div>
       </main>
 
       {/* Submission Confirmation Modal */}
@@ -379,59 +682,53 @@ export const ExaminationPage: React.FC = () => {
         isOpen={isSubmitModalOpen}
         onClose={() => setIsSubmitModalOpen(false)}
         title="Confirm Examination Submission"
-        description="Please review your answers before submitting your attempt for grading."
-        footer={
-          <>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsSubmitModalOpen(false)}
-            >
-              Continue Test
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-navy-600 dark:text-navy-300">
+            Are you ready to submit your official assessment answers? This action will finalize your attempt and calculate official marks on the server.
+          </p>
+
+          <div className="p-4 rounded-xl bg-navy-50 dark:bg-navy-900/60 border border-navy-200 dark:border-navy-800 space-y-2 text-xs">
+            <div className="flex justify-between">
+              <span className="text-navy-500">Answered Questions:</span>
+              <strong className="text-emerald-600 font-bold">{answeredCount}</strong>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-navy-500">Unanswered Questions:</span>
+              <strong className={unansweredCount > 0 ? 'text-amber-600 font-bold' : 'text-navy-600'}>
+                {unansweredCount}
+              </strong>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-navy-500">Questions Flagged for Review:</span>
+              <strong className="text-brand-600 font-bold">
+                {Object.values(flaggedQuestions).filter(Boolean).length}
+              </strong>
+            </div>
+          </div>
+
+          {unansweredCount > 0 && (
+            <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>You have {unansweredCount} unanswered questions. Unanswered questions receive 0 marks.</span>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-navy-100 dark:border-navy-800">
+            <Button variant="ghost" size="sm" onClick={() => setIsSubmitModalOpen(false)}>
+              Keep Reviewing
             </Button>
             <Button
               variant="primary"
               size="sm"
+              onClick={handleSubmit}
               isLoading={isSubmitting}
-              onClick={handleSubmitExam}
-              leftIcon={<Send className="h-3.5 w-3.5" />}
+              rightIcon={<Send className="h-4 w-4" />}
             >
-              Confirm Official Submission
+              {isSubmitting ? 'Grading & Submitting...' : 'Yes, Finalize Submission'}
             </Button>
-          </>
-        }
-      >
-        <div className="space-y-4 text-sm text-navy-700 dark:text-navy-300">
-          <div className="p-4 rounded-xl bg-navy-50 dark:bg-navy-950 border border-navy-200 dark:border-navy-800 grid grid-cols-3 gap-2 text-center">
-            <div>
-              <span className="text-xs text-navy-500 block">Total</span>
-              <span className="text-xl font-bold">{totalQuestions}</span>
-            </div>
-            <div>
-              <span className="text-xs text-navy-500 block">Answered</span>
-              <span className="text-xl font-bold text-emerald-600 dark:text-emerald-400">
-                {answeredCount}
-              </span>
-            </div>
-            <div>
-              <span className="text-xs text-navy-500 block">Unanswered</span>
-              <span className="text-xl font-bold text-rose-600 dark:text-rose-400">
-                {totalQuestions - answeredCount}
-              </span>
-            </div>
           </div>
-
-          {totalQuestions - answeredCount > 0 && (
-            <p className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 p-2.5 rounded-lg border border-amber-200 dark:border-amber-800">
-              ⚠️ You have {totalQuestions - answeredCount} unanswered questions. Unanswered items
-              will be scored as 0 points.
-            </p>
-          )}
-
-          <p className="text-xs text-navy-500">
-            Once submitted, your answers are sealed and sent to the server for authoritative
-            evaluation. You will not be able to modify your answers.
-          </p>
         </div>
       </Modal>
     </div>

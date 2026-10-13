@@ -19,6 +19,10 @@ export type QuestionType =
   | 'image_based'
   | 'clinical_case';
 
+export type SessionMode = 'teacher_paced' | 'student_paced' | 'practice';
+export type SessionStatus = 'waiting' | 'active' | 'paused' | 'completed' | 'archived';
+export type AttemptStatus = 'in_progress' | 'submitted' | 'graded' | 'timed_out' | 'abandoned';
+
 export interface Database {
   public: {
     Tables: {
@@ -388,6 +392,237 @@ export interface Database {
         };
         Relationships: [];
       };
+      live_sessions: {
+        Row: {
+          id: string;
+          room_code: string;
+          teacher_id: string;
+          quiz_id: string;
+          class_id: string | null;
+          mode: SessionMode;
+          status: SessionStatus;
+          current_question_index: number;
+          allow_guest_join: boolean;
+          require_waiting_room: boolean;
+          is_locked: boolean;
+          started_at: string | null;
+          ended_at: string | null;
+          expires_at: string | null;
+          settings: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          room_code: string;
+          teacher_id: string;
+          quiz_id: string;
+          class_id?: string | null;
+          mode?: SessionMode;
+          status?: SessionStatus;
+          current_question_index?: number;
+          allow_guest_join?: boolean;
+          require_waiting_room?: boolean;
+          is_locked?: boolean;
+          started_at?: string | null;
+          ended_at?: string | null;
+          expires_at?: string | null;
+          settings?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          room_code?: string;
+          teacher_id?: string;
+          quiz_id?: string;
+          class_id?: string | null;
+          mode?: SessionMode;
+          status?: SessionStatus;
+          current_question_index?: number;
+          allow_guest_join?: boolean;
+          require_waiting_room?: boolean;
+          is_locked?: boolean;
+          started_at?: string | null;
+          ended_at?: string | null;
+          expires_at?: string | null;
+          settings?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      participants: {
+        Row: {
+          id: string;
+          session_id: string;
+          student_id: string | null;
+          student_name: string;
+          is_approved: boolean;
+          joined_at: string;
+          last_ping_at: string;
+        };
+        Insert: {
+          id?: string;
+          session_id: string;
+          student_id?: string | null;
+          student_name: string;
+          is_approved?: boolean;
+          joined_at?: string;
+          last_ping_at?: string;
+        };
+        Update: {
+          id?: string;
+          session_id?: string;
+          student_id?: string | null;
+          student_name?: string;
+          is_approved?: boolean;
+          joined_at?: string;
+          last_ping_at?: string;
+        };
+        Relationships: [];
+      };
+      attempts: {
+        Row: {
+          id: string;
+          session_id: string | null;
+          quiz_id: string;
+          participant_id: string | null;
+          student_id: string | null;
+          attempt_number: number;
+          status: AttemptStatus;
+          started_at: string;
+          submitted_at: string | null;
+          duration_seconds: number | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          session_id?: string | null;
+          quiz_id: string;
+          participant_id?: string | null;
+          student_id?: string | null;
+          attempt_number?: number;
+          status?: AttemptStatus;
+          started_at?: string;
+          submitted_at?: string | null;
+          duration_seconds?: number | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          session_id?: string | null;
+          quiz_id?: string;
+          participant_id?: string | null;
+          student_id?: string | null;
+          attempt_number?: number;
+          status?: AttemptStatus;
+          started_at?: string;
+          submitted_at?: string | null;
+          duration_seconds?: number | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      answers: {
+        Row: {
+          id: string;
+          attempt_id: string;
+          question_id: string;
+          selected_option_ids: string[];
+          text_response: string | null;
+          numeric_response: number | null;
+          matching_pairs: Json;
+          is_flagged_for_review: boolean;
+          is_correct: boolean | null;
+          is_partial: boolean;
+          score_awarded: number;
+          saved_at: string;
+          graded_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          attempt_id: string;
+          question_id: string;
+          selected_option_ids?: string[];
+          text_response?: string | null;
+          numeric_response?: number | null;
+          matching_pairs?: Json;
+          is_flagged_for_review?: boolean;
+          is_correct?: boolean | null;
+          is_partial?: boolean;
+          score_awarded?: number;
+          saved_at?: string;
+          graded_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          attempt_id?: string;
+          question_id?: string;
+          selected_option_ids?: string[];
+          text_response?: string | null;
+          numeric_response?: number | null;
+          matching_pairs?: Json;
+          is_flagged_for_review?: boolean;
+          is_correct?: boolean | null;
+          is_partial?: boolean;
+          score_awarded?: number;
+          saved_at?: string;
+          graded_at?: string | null;
+        };
+        Relationships: [];
+      };
+      results: {
+        Row: {
+          id: string;
+          attempt_id: string;
+          total_score: number;
+          max_possible_score: number;
+          percentage: number;
+          correct_count: number;
+          incorrect_count: number;
+          partial_count: number;
+          unanswered_count: number;
+          passed: boolean;
+          is_released_to_student: boolean;
+          released_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          attempt_id: string;
+          total_score?: number;
+          max_possible_score?: number;
+          percentage?: number;
+          correct_count?: number;
+          incorrect_count?: number;
+          partial_count?: number;
+          unanswered_count?: number;
+          passed?: boolean;
+          is_released_to_student?: boolean;
+          released_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          attempt_id?: string;
+          total_score?: number;
+          max_possible_score?: number;
+          percentage?: number;
+          correct_count?: number;
+          incorrect_count?: number;
+          partial_count?: number;
+          unanswered_count?: number;
+          passed?: boolean;
+          is_released_to_student?: boolean;
+          released_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -413,10 +648,60 @@ export interface Database {
         Args: { p_quiz_id: string; p_new_title?: string };
         Returns: string;
       };
+      generate_room_code: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      create_live_session: {
+        Args: {
+          p_quiz_id: string;
+          p_mode?: SessionMode;
+          p_class_id?: string | null;
+          p_duration_minutes?: number | null;
+          p_require_waiting_room?: boolean;
+          p_allow_guest_join?: boolean;
+          p_room_code?: string | null;
+        };
+        Returns: Json;
+      };
+      join_live_session: {
+        Args: {
+          p_room_code: string;
+          p_student_name: string;
+        };
+        Returns: Json;
+      };
+      get_session_sanitized_questions: {
+        Args: {
+          p_session_id: string;
+        };
+        Returns: Json;
+      };
+      autosave_answer: {
+        Args: {
+          p_attempt_id: string;
+          p_question_id: string;
+          p_selected_option_ids?: string[];
+          p_text_response?: string | null;
+          p_numeric_response?: number | null;
+          p_matching_pairs?: Json;
+          p_is_flagged?: boolean;
+        };
+        Returns: boolean;
+      };
+      submit_attempt: {
+        Args: {
+          p_attempt_id: string;
+        };
+        Returns: Json;
+      };
     };
     Enums: {
       user_role: UserRole;
       question_type: QuestionType;
+      session_mode: SessionMode;
+      session_status: SessionStatus;
+      attempt_status: AttemptStatus;
     };
     CompositeTypes: {
       [_ in never]: never;

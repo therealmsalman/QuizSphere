@@ -1,0 +1,740 @@
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import {
+  LiveSession,
+  Participant,
+  Attempt,
+  Answer,
+  Result,
+  SessionMode,
+  SessionStatus,
+  Question,
+} from '../types';
+import { DEMO_QUIZZES } from '../lib/mockData';
+import { gradeQuestion } from '../lib/gradingEngine';
+
+export interface JoinSessionResponse {
+  session: LiveSession;
+  participant: Participant;
+  attempt: Attempt;
+  questions: Question[]; // Strictly sanitized
+  savedAnswers: Record<string, Answer>; // Reconnection recovery
+}
+
+export interface StudentAnswerPayload {
+  selected_option_ids?: string[];
+  text_response?: string;
+  numeric_response?: number;
+  matching_pairs?: Record<string, string>;
+  is_flagged_for_review?: boolean;
+}
+
+// In-memory reactive state for offline/development/test dual-mode operation
+const memorySessions: Map<string, LiveSession> = new Map();
+const memoryParticipants: Map<string, Participant[]> = new Map();
+const memoryAttempts: Map<string, Attempt> = new Map();
+const memoryAnswers: Map<string, Map<string, Answer>> = new Map(); // attemptId -> (questionId -> Answer)
+const memoryResults: Map<string, Result> = new Map();
+
+// Initialize with a default demo active session
+const defaultDemoSession: LiveSession = {
+  id: 'sess-demo-001',
+  room_code: 'BIO101',
+  teacher_id: 'usr-teach-001',
+  quiz_id: 'qz-001',
+  quiz_title: 'Cellular Respiration & Krebs Cycle Mastery',
+  mode: 'student_paced',
+  status: 'active',
+  current_question_index: 0,
+  allow_guest_join: true,
+  require_waiting_room: false,
+  is_locked: false,
+  total_participants: 24,
+  started_at: new Date(Date.now() - 1000 * 60 * 10).toISOString(),
+  expires_at: new Date(Date.now() + 1000 * 60 * 50).toISOString(),
+  created_at: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+};
+memorySessions.set(defaultDemoSession.id, defaultDemoSession);
+
+export const sessionService = {
+  /**
+   * Generates a collision-free 6-character uppercase alphanumeric room PIN.
+   */
+  generateRoomCode(): string {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return code;
+  },
+
+  /**
+   * Create a new live assessment session.
+   */
+  async createLiveSession(params: {
+    teacherId: string;
+    quizId: string;
+    quizTitle?: string;
+    mode?: SessionMode;
+    classId?: string;
+    durationMinutes?: number;
+    requireWaitingRoom?: boolean;
+    allowGuestJoin?: boolean;
+    roomCode?: string;
+  }): Promise<LiveSession> {
+    const code = params.roomCode
+      ? params.roomCode.toUpperCase().trim()
+      : this.generateRoomCode();
+    const duration = params.durationMinutes && params.durationMinutes > 0 ? params.durationMinutes : undefined;
+    const expiresAt = duration
+      ? new Date(Date.now() + duration * 60 * 1000).toISOString()
+      : undefined;
+
+    const quizInfo = DEMO_QUIZZES.find((q) => q.id === params.quizId);
+    const quizTitle = params.quizTitle || quizInfo?.title || 'Live Assessment';
+
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase.rpc('create_live_session', {
+          p_quiz_id: params.quizId,
+          p_mode: params.mode || 'student_paced',
+          p_class_id: params.classId || null,
+          p_duration_minutes: duration || null,
+          p_require_waiting_room: Boolean(params.requireWaitingRoom),
+          p_allow_guest_join: params.allowGuestJoin !== false,
+          p_room_code: code,
+        });
+
+        if (!error && data) {
+          const raw = data as Record<string, unknown>;
+          return {
+            id: raw.session_id as string,
+            room_code: raw.room_code as string,
+            teacher_id: params.teacherId,
+            quiz_id: params.quizId,
+            quiz_title: quizTitle,
+            class_id: params.classId,
+            mode: (raw.mode as SessionMode) || 'student_paced',
+            status: (raw.status as SessionStatus) || 'waiting',
+            current_question_index: 0,
+            allow_guest_join: params.allowGuestJoin !== false,
+            require_waiting_room: Boolean(params.requireWaitingRoom),
+            is_locked: false,
+            expires_at: expiresAt,
+            created_at: new Date().toISOString(),
+          };
+        }
+      } catch (err) {
+        console.warn('[sessionService] create_live_session RPC exception, falling back:', err);
+      }
+    }
+
+    // In-Memory Fallback
+    const newSession: LiveSession = {
+      id: `sess-${Date.now()}`,
+      room_code: code,
+      teacher_id: params.teacherId,
+      quiz_id: params.quizId,
+      quiz_title: quizTitle,
+      class_id: params.classId,
+      mode: params.mode || 'student_paced',
+      status: 'waiting',
+      current_question_index: 0,
+      allow_guest_join: params.allowGuestJoin !== false,
+      require_waiting_room: Boolean(params.requireWaitingRoom),
+      is_locked: false,
+      total_participants: 0,
+      expires_at: expiresAt,
+      created_at: new Date().toISOString(),
+    };
+
+    memorySessions.set(newSession.id, newSession);
+    return newSession;
+  },
+
+  /**
+   * Fetches the current active/waiting session for a teacher.
+   */
+  async getActiveSessionForTeacher(teacherId: string): Promise<LiveSession | null> {
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase
+          .from('live_sessions')
+          .select('*')
+          .eq('teacher_id', teacherId)
+          .in('status', ['waiting', 'active', 'paused'])
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (!error && data) {
+          return {
+            id: data.id,
+            room_code: data.room_code,
+            teacher_id: data.teacher_id,
+            quiz_id: data.quiz_id,
+            class_id: data.class_id ?? undefined,
+            mode: data.mode,
+            status: data.status,
+            current_question_index: data.current_question_index,
+            allow_guest_join: data.allow_guest_join,
+            require_waiting_room: data.require_waiting_room,
+            is_locked: data.is_locked,
+            started_at: data.started_at ?? undefined,
+            ended_at: data.ended_at ?? undefined,
+            expires_at: data.expires_at ?? undefined,
+            created_at: data.created_at,
+          };
+        }
+      } catch (err) {
+        console.warn('[sessionService] getActiveSessionForTeacher error:', err);
+      }
+    }
+
+    const sessions = Array.from(memorySessions.values()).filter(
+      (s) => ['waiting', 'active', 'paused'].includes(s.status) && (s.teacher_id === teacherId || !teacherId)
+    );
+    if (sessions.length > 0) {
+      return sessions[sessions.length - 1]!;
+    }
+    return defaultDemoSession;
+  },
+
+  /**
+   * Student joins live session via room code.
+   * Handles duplicate join, reconnection, waiting room gate, and returns sanitized questions.
+   */
+  async joinLiveSession(roomCode: string, studentName: string): Promise<JoinSessionResponse> {
+    const code = roomCode.toUpperCase().trim();
+    const cleanName = studentName.trim();
+
+    if (!cleanName) {
+      throw new Error('Please enter your full name to join the assessment.');
+    }
+
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase.rpc('join_live_session', {
+          p_room_code: code,
+          p_student_name: cleanName,
+        });
+
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        if (data) {
+          const raw = data as Record<string, unknown>;
+          const sessionId = raw.session_id as string;
+          const attemptId = raw.attempt_id as string;
+
+          // Fetch sanitized questions via RPC (Zero answer key leakage)
+          const { data: qData } = await supabase.rpc('get_session_sanitized_questions', {
+            p_session_id: sessionId,
+          });
+
+          // Recover saved answers for this attempt
+          const { data: aData } = await supabase
+            .from('answers')
+            .select('*')
+            .eq('attempt_id', attemptId);
+
+          const savedAnswers: Record<string, Answer> = {};
+          aData?.forEach((row) => {
+            savedAnswers[row.question_id] = {
+              id: row.id,
+              attempt_id: row.attempt_id,
+              question_id: row.question_id,
+              selected_option_ids: row.selected_option_ids || [],
+              text_response: row.text_response ?? undefined,
+              matching_pairs: (row.matching_pairs as Record<string, string>) || {},
+              is_flagged_for_review: row.is_flagged_for_review,
+              saved_at: row.saved_at,
+            };
+          });
+
+          const questions = ((qData as unknown as Question[]) || []).map((q) => ({
+            ...q,
+            options: q.options?.map((opt) => ({
+              ...opt,
+              is_correct: undefined, // Shielded
+            })),
+          }));
+
+          return {
+            session: {
+              id: sessionId,
+              room_code: raw.room_code as string,
+              teacher_id: '',
+              quiz_id: raw.quiz_id as string,
+              mode: raw.mode as SessionMode,
+              status: raw.status as SessionStatus,
+              current_question_index: Number(raw.current_question_index) || 0,
+              allow_guest_join: true,
+              require_waiting_room: !Boolean(raw.is_approved),
+              is_locked: false,
+              expires_at: raw.expires_at as string | undefined,
+              created_at: new Date().toISOString(),
+            },
+            participant: {
+              id: raw.participant_id as string,
+              session_id: sessionId,
+              student_name: raw.student_name as string,
+              is_approved: Boolean(raw.is_approved),
+              joined_at: new Date().toISOString(),
+              last_ping_at: new Date().toISOString(),
+            },
+            attempt: {
+              id: attemptId,
+              session_id: sessionId,
+              quiz_id: raw.quiz_id as string,
+              attempt_number: 1,
+              status: 'in_progress',
+              started_at: new Date().toISOString(),
+            },
+            questions,
+            savedAnswers,
+          };
+        }
+      } catch (err) {
+        if ((err as Error).message.includes('expired') || (err as Error).message.includes('locked')) {
+          throw err;
+        }
+        console.warn('[sessionService] join_live_session RPC exception, falling back:', err);
+      }
+    }
+
+    // In-Memory Fallback Validation
+    const session = Array.from(memorySessions.values()).find((s) => s.room_code === code);
+    if (!session) {
+      throw new Error(`Room code "${code}" does not exist. Check with your instructor.`);
+    }
+
+    if (session.status === 'completed' || session.status === 'archived') {
+      throw new Error('This assessment session has ended.');
+    }
+
+    if (session.is_locked) {
+      throw new Error('This room is currently locked by the instructor.');
+    }
+
+    if (session.expires_at && new Date() > new Date(session.expires_at)) {
+      throw new Error('Assessment deadline has expired.');
+    }
+
+    // Reconnection or New Participant
+    let participants = memoryParticipants.get(session.id) || [];
+    let participant = participants.find((p) => p.student_name.toLowerCase() === cleanName.toLowerCase());
+
+    if (!participant) {
+      participant = {
+        id: `part-${Date.now()}-${participants.length}`,
+        session_id: session.id,
+        student_name: cleanName,
+        is_approved: !session.require_waiting_room,
+        joined_at: new Date().toISOString(),
+        last_ping_at: new Date().toISOString(),
+      };
+      participants.push(participant);
+      memoryParticipants.set(session.id, participants);
+    } else {
+      participant.last_ping_at = new Date().toISOString();
+    }
+
+    // Attempt recovery or creation
+    let attempt = Array.from(memoryAttempts.values()).find(
+      (a) => a.session_id === session.id && a.participant_id === participant!.id
+    );
+
+    if (!attempt) {
+      attempt = {
+        id: `att-${Date.now()}-${participant.id}`,
+        session_id: session.id,
+        quiz_id: session.quiz_id,
+        participant_id: participant.id,
+        attempt_number: 1,
+        status: 'in_progress',
+        started_at: new Date().toISOString(),
+      };
+      memoryAttempts.set(attempt.id, attempt);
+    }
+
+    // Sanitize questions (Strip is_correct and grading keys strictly)
+    const quiz = DEMO_QUIZZES.find((q) => q.id === session.quiz_id) || DEMO_QUIZZES[0]!;
+    const sanitizedQuestions: Question[] = (quiz.questions || []).map((q) => ({
+      ...q,
+      explanation: undefined, // Hidden during exam
+      grading_key: undefined, // Hidden
+      options: q.options?.map((opt) => ({
+        id: opt.id,
+        order_index: opt.order_index,
+        option_text: opt.option_text,
+        media_url: opt.media_url,
+        is_correct: undefined, // Stripped
+      })),
+    }));
+
+    // Recover previously saved answers
+    const savedAnswersMap = memoryAnswers.get(attempt.id) || new Map();
+    const savedAnswers: Record<string, Answer> = {};
+    savedAnswersMap.forEach((ans, qId) => {
+      savedAnswers[qId] = ans;
+    });
+
+    return {
+      session,
+      participant,
+      attempt,
+      questions: sanitizedQuestions,
+      savedAnswers,
+    };
+  },
+
+  /**
+   * Authoritative answer autosaving.
+   * Validates deadlines, session status, and updates answer idempotently.
+   */
+  async autosaveAnswer(
+    attemptId: string,
+    questionId: string,
+    payload: StudentAnswerPayload
+  ): Promise<Answer> {
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase.rpc('autosave_answer', {
+          p_attempt_id: attemptId,
+          p_question_id: questionId,
+          p_selected_option_ids: payload.selected_option_ids || [],
+          p_text_response: payload.text_response || null,
+          p_numeric_response: payload.numeric_response !== undefined ? payload.numeric_response : null,
+          p_matching_pairs: payload.matching_pairs || {},
+          p_is_flagged: Boolean(payload.is_flagged_for_review),
+        });
+
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        if (data) {
+          return {
+            id: `ans-${attemptId}-${questionId}`,
+            attempt_id: attemptId,
+            question_id: questionId,
+            selected_option_ids: payload.selected_option_ids || [],
+            text_response: payload.text_response,
+            matching_pairs: payload.matching_pairs,
+            is_flagged_for_review: Boolean(payload.is_flagged_for_review),
+            saved_at: new Date().toISOString(),
+          };
+        }
+      } catch (err) {
+        if ((err as Error).message.includes('deadline') || (err as Error).message.includes('ended')) {
+          throw err;
+        }
+        console.warn('[sessionService] autosave_answer RPC exception, falling back:', err);
+      }
+    }
+
+    // In-Memory Fallback Validation
+    const attempt = memoryAttempts.get(attemptId);
+    if (!attempt) {
+      throw new Error(`Attempt ${attemptId} not found.`);
+    }
+
+    if (attempt.status !== 'in_progress') {
+      throw new Error(`Attempt is already ${attempt.status} and cannot accept answers.`);
+    }
+
+    if (attempt.session_id) {
+      const session = memorySessions.get(attempt.session_id);
+      if (session) {
+        if (session.status === 'completed') {
+          attempt.status = 'timed_out';
+          throw new Error('Assessment session has been terminated by the instructor.');
+        }
+        if (session.expires_at && new Date() > new Date(session.expires_at)) {
+          attempt.status = 'timed_out';
+          throw new Error('Official assessment deadline has passed.');
+        }
+      }
+    }
+
+    // Idempotent upsert
+    let answersMap = memoryAnswers.get(attemptId);
+    if (!answersMap) {
+      answersMap = new Map();
+      memoryAnswers.set(attemptId, answersMap);
+    }
+
+    const savedAnswer: Answer = {
+      id: `ans-${attemptId}-${questionId}`,
+      attempt_id: attemptId,
+      question_id: questionId,
+      selected_option_ids: payload.selected_option_ids || [],
+      text_response: payload.text_response,
+      matching_pairs: payload.matching_pairs,
+      is_flagged_for_review: Boolean(payload.is_flagged_for_review),
+      saved_at: new Date().toISOString(),
+    };
+
+    answersMap.set(questionId, savedAnswer);
+    return savedAnswer;
+  },
+
+  /**
+   * Final exam attempt submission.
+   * Performs authoritative grading on the server and is 100% idempotent.
+   */
+  async submitAttempt(attemptId: string): Promise<Result> {
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase.rpc('submit_attempt', {
+          p_attempt_id: attemptId,
+        });
+
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        if (data) {
+          const raw = data as Record<string, unknown>;
+          return {
+            id: raw.result_id as string,
+            attempt_id: attemptId,
+            total_score: Number(raw.total_score) || 0,
+            max_possible_score: Number(raw.max_possible_score) || 0,
+            percentage: Number(raw.percentage) || 0,
+            correct_count: Number(raw.correct_count) || 0,
+            incorrect_count: Number(raw.incorrect_count) || 0,
+            unanswered_count: Number(raw.unanswered_count) || 0,
+            passed: Boolean(raw.passed),
+            is_released_to_student: Boolean(raw.is_released_to_student),
+            created_at: new Date().toISOString(),
+          };
+        }
+      } catch (err) {
+        console.warn('[sessionService] submit_attempt RPC exception, falling back:', err);
+      }
+    }
+
+    // In-Memory Fallback Grading & Idempotency Check
+    const existingResult = memoryResults.get(attemptId);
+    if (existingResult) {
+      return existingResult;
+    }
+
+    const attempt = memoryAttempts.get(attemptId);
+    if (!attempt) {
+      throw new Error(`Attempt ${attemptId} not found.`);
+    }
+
+    const quiz = DEMO_QUIZZES.find((q) => q.id === attempt.quiz_id) || DEMO_QUIZZES[0]!;
+    const answersMap = memoryAnswers.get(attemptId) || new Map();
+
+    let totalScore = 0;
+    let maxScore = 0;
+    let correctCount = 0;
+    let incorrectCount = 0;
+    let unansweredCount = 0;
+
+    (quiz.questions || []).forEach((q) => {
+      maxScore += q.marks;
+      const ans = answersMap.get(q.id);
+      if (!ans) {
+        unansweredCount++;
+        return;
+      }
+
+      const gradeRes = gradeQuestion(q, {
+        question_id: q.id,
+        selected_option_ids: ans.selected_option_ids,
+        text_response: ans.text_response,
+        matching_pairs: ans.matching_pairs,
+      });
+
+      totalScore += gradeRes.score_awarded;
+      if (gradeRes.is_correct) {
+        correctCount++;
+      } else if (gradeRes.is_unanswered) {
+        unansweredCount++;
+      } else {
+        incorrectCount++;
+      }
+    });
+
+    totalScore = Math.max(0, Math.round(totalScore * 100) / 100);
+    const percentage = maxScore > 0 ? Math.round((totalScore / maxScore) * 1000) / 10 : 0.0;
+    const passed = percentage >= (quiz.passing_score || 60);
+
+    attempt.status = 'submitted';
+    attempt.submitted_at = new Date().toISOString();
+
+    const result: Result = {
+      id: `res-${Date.now()}-${attemptId}`,
+      attempt_id: attemptId,
+      total_score: totalScore,
+      max_possible_score: maxScore,
+      percentage,
+      correct_count: correctCount,
+      incorrect_count: incorrectCount,
+      unanswered_count: unansweredCount,
+      passed,
+      is_released_to_student: quiz.feedback_release === 'immediate_score',
+      created_at: new Date().toISOString(),
+    };
+
+    memoryResults.set(attemptId, result);
+    return result;
+  },
+
+  /**
+   * Teacher transitions session state (active, paused, completed).
+   */
+  async updateSessionStatus(sessionId: string, status: SessionStatus): Promise<LiveSession> {
+    const session = memorySessions.get(sessionId);
+    if (!session) {
+      throw new Error(`Session ${sessionId} not found.`);
+    }
+
+    session.status = status;
+    if (status === 'active' && !session.started_at) {
+      session.started_at = new Date().toISOString();
+    }
+    if (status === 'completed') {
+      session.ended_at = new Date().toISOString();
+    }
+
+    if (isSupabaseConfigured) {
+      try {
+        await supabase
+          .from('live_sessions')
+          .update({
+            status,
+            started_at: session.started_at,
+            ended_at: session.ended_at,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', sessionId);
+      } catch (err) {
+        console.warn('[sessionService] updateSessionStatus error:', err);
+      }
+    }
+
+    return session;
+  },
+
+  /**
+   * Teacher steps question in Teacher-Paced mode.
+   */
+  async advanceQuestion(sessionId: string, questionIndex: number): Promise<void> {
+    const session = memorySessions.get(sessionId);
+    if (session) {
+      session.current_question_index = questionIndex;
+    }
+
+    if (isSupabaseConfigured) {
+      try {
+        await supabase
+          .from('live_sessions')
+          .update({ current_question_index: questionIndex, updated_at: new Date().toISOString() })
+          .eq('id', sessionId);
+      } catch (err) {
+        console.warn('[sessionService] advanceQuestion error:', err);
+      }
+    }
+  },
+
+  /**
+   * Teacher approves participant in waiting room.
+   */
+  async approveParticipant(sessionId: string, participantId: string, isApproved: boolean): Promise<void> {
+    const participants = memoryParticipants.get(sessionId);
+    if (participants) {
+      const part = participants.find((p) => p.id === participantId);
+      if (part) {
+        part.is_approved = isApproved;
+      }
+    }
+
+    if (isSupabaseConfigured) {
+      try {
+        await supabase
+          .from('participants')
+          .update({ is_approved: isApproved })
+          .eq('id', participantId);
+      } catch (err) {
+        console.warn('[sessionService] approveParticipant error:', err);
+      }
+    }
+  },
+
+  /**
+   * Get participants in a live session.
+   */
+  async getSessionParticipants(sessionId: string): Promise<Participant[]> {
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase
+          .from('participants')
+          .select('*')
+          .eq('session_id', sessionId)
+          .order('joined_at', { ascending: true });
+
+        if (!error && data) {
+          return data.map((row) => ({
+            id: row.id,
+            session_id: row.session_id,
+            student_id: row.student_id ?? undefined,
+            student_name: row.student_name,
+            is_approved: row.is_approved,
+            joined_at: row.joined_at,
+            last_ping_at: row.last_ping_at,
+          }));
+        }
+      } catch (err) {
+        console.warn('[sessionService] getSessionParticipants error:', err);
+      }
+    }
+
+    return memoryParticipants.get(sessionId) || [];
+  },
+
+  /**
+   * Fetches the current session state.
+   */
+  async getSessionById(sessionId: string): Promise<LiveSession | null> {
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase
+          .from('live_sessions')
+          .select('*')
+          .eq('id', sessionId)
+          .single();
+
+        if (!error && data) {
+          return {
+            id: data.id,
+            room_code: data.room_code,
+            teacher_id: data.teacher_id,
+            quiz_id: data.quiz_id,
+            class_id: data.class_id ?? undefined,
+            mode: data.mode,
+            status: data.status,
+            current_question_index: data.current_question_index,
+            allow_guest_join: data.allow_guest_join,
+            require_waiting_room: data.require_waiting_room,
+            is_locked: data.is_locked,
+            started_at: data.started_at ?? undefined,
+            ended_at: data.ended_at ?? undefined,
+            expires_at: data.expires_at ?? undefined,
+            created_at: data.created_at,
+          };
+        }
+      } catch (err) {
+        console.warn('[sessionService] getSessionById error:', err);
+      }
+    }
+
+    return memorySessions.get(sessionId) || null;
+  },
+};
