@@ -63,7 +63,7 @@ export const quizService = {
 
     // Local in-memory fallback
     return memoryQuizzes.filter((q) => {
-      const matchTeacher = q.teacher_id === teacherId || q.teacher_id === 'usr-teach-001';
+      const matchTeacher = q.teacher_id === teacherId;
       const matchArchive = options.includeArchived ? true : !q.is_archived;
       return matchTeacher && matchArchive;
     });

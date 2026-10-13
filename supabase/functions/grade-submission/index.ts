@@ -62,7 +62,6 @@ Deno.serve(async (req: Request) => {
     // Call server-side stored procedure for atomic idempotent grading
     const { data, error } = await supabase.rpc("submit_attempt", {
       p_attempt_id: attempt_id,
-      p_answers: answers || [],
     });
 
     if (error) {

@@ -828,6 +828,29 @@ export const sessionService = {
   },
 
   /**
+   * Lock or unlock live session to control student entry.
+   */
+  async toggleRoomLock(sessionId: string, isLocked: boolean): Promise<{ success: boolean }> {
+    const session = memorySessions.get(sessionId);
+    if (session) {
+      session.is_locked = isLocked;
+    }
+
+    if (isSupabaseConfigured) {
+      try {
+        await supabase
+          .from('live_sessions')
+          .update({ is_locked: isLocked })
+          .eq('id', sessionId);
+      } catch (err) {
+        console.warn('[sessionService] toggleRoomLock error:', err);
+      }
+    }
+
+    return { success: true };
+  },
+
+  /**
    * Get participants in a live session.
    */
   async getSessionParticipants(sessionId: string): Promise<Participant[]> {

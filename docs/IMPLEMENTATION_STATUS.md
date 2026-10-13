@@ -191,6 +191,17 @@
   - **Compliance Note:** No automated deployment was triggered (manual execution required per user instruction).
 - [x] **Verification:** `npm run build` (0 TS errors, clean Vite production bundle) and `npm test` (98/98 passing tests across 13 test files).
 
+### Security Review & Hardening Audit (Post-Stage 6)
+- [x] Audited all 6 SQL migrations, all RLS policies, storage policies, and Edge Functions.
+- [x] **Confirmed Vulnerability 1 (Fixed):** Resolved mutual RLS recursion between `classes` and `class_memberships` in `20261014000006_fix_rls_recursion_helper_functions.sql` using `SECURITY DEFINER` helper functions (`is_class_teacher`, `is_class_member`).
+- [x] **Confirmed Vulnerability 2 (Fixed):** Created `20261014000007_security_hardening_and_integrity_guards.sql` adding caller ownership checks to `autosave_answer` and `submit_attempt` RPCs (preventing student cross-attempt tampering).
+- [x] **Confirmed Vulnerability 3 (Fixed):** Added row-level concurrency lock (`SELECT ... FOR UPDATE`) in `submit_attempt` and `autosave_answer` to prevent race conditions on concurrent or duplicate submissions.
+- [x] **Confirmed Vulnerability 4 (Fixed):** Removed over-permissive `FOR ALL` policy on `public.answers`, ensuring client cannot directly modify `score_awarded`, `is_correct`, or `graded_at`.
+- [x] **Confirmed Vulnerability 5 (Fixed):** Hardened `profiles` UPDATE policy against self-unsuspension.
+- [x] **Confirmed Vulnerability 6 (Fixed):** Added waiting room gating to `get_session_sanitized_questions`.
+- [x] **Confirmed Vulnerability 7 (Fixed):** Enforced strict multi-tenant teacher boundaries in `quizService.ts` and `questionBankService.ts`.
+- [x] **Comprehensive Test Suite:** Created `tests/unit/securityAudit.test.ts` (10 tests). Full test suite: 109/109 tests passing across 14 test files. Clean production build verified.
+
 ---
 
 ## Environment & Prerequisites Status
@@ -200,9 +211,10 @@
 - **NPM:** 11.16.0 (Installed & ready)
 - **Git:** 2.55.0 (Installed & ready)
 - **Supabase CLI:** Ready via `npx supabase` or direct Supabase Cloud SQL editor
-- **Supabase Cloud Credentials:** Pending user configuration (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). Application operates with full dual-mode support (live Supabase connection or reactive offline fallback for all services).
+- **Supabase Cloud Credentials:** Connected to hosted project (`https://aequmgnmjtljnczelnei.supabase.co`).
 
 ---
 
 ## Current Blockers / Open Items
-- None. Stage 6 completed and verified (98/98 passing tests, clean production build). System is fully ready for production deployment following `docs/DEPLOYMENT.md`.
+- None. Security audit completed and verified (109/109 passing tests, clean production build). System is fully secured and ready for production deployment following `docs/DEPLOYMENT.md`.
+

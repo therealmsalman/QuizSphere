@@ -94,7 +94,7 @@ export const questionBankService = {
     }
 
     return memoryBanks.filter(
-      (b) => b.teacher_id === teacherId || b.teacher_id === 'usr-teach-001'
+      (b) => b.teacher_id === teacherId
     );
   },
 
