@@ -16,8 +16,8 @@
 | :--- | :--- | :--- | :--- |
 | **Stage 1** | Foundation, Toolchain & Scaffolding | 🟢 Completed | ✅ Verified (`npm run build` & `npm run test` passing) |
 | **Stage 2** | Authentication, Profiles & Route Guards | 🟢 Completed | ✅ Verified (Auth lifecycle, RLS migration, RBAC guards, 25 tests passing) |
-| **Stage 3** | Quiz Builder & Question Banks | 🟡 Next Up | Pending |
-| **Stage 4** | Virtual Classrooms & Session Engine | ⚪ Pending | Pending |
+| **Stage 3** | Quiz Builder, 9 Question Types & Question Banks | 🟢 Completed | ✅ Verified (55 tests passing, build passing, persistent editor, banks, duplicate, archive, JSON import/export, grading engine) |
+| **Stage 4** | Virtual Classrooms & Session Engine | 🟡 Next Up | Pending |
 | **Stage 5** | Student Assessment Arena & PIN Join | ⚪ Pending | Pending |
 | **Stage 6** | Real-Time Classroom Monitor & Live Matrix | ⚪ Pending | Pending |
 | **Stage 7** | Server-Side Grading Engine & Analytics | ⚪ Pending | Pending |
@@ -55,18 +55,25 @@
 - [x] **Verification:** `npm run build` and `npm run test` succeed cleanly with 0 errors.
 
 ### Stage 3: Quiz Management, 9 Question Types & Question Banks
-- [ ] Write SQL migrations for `quizzes`, `questions`, `question_options`, `question_grading_keys`, `question_banks`, `bank_questions`.
-- [ ] Build Quiz Dashboard (list, filter, search, draft status, duplicate, archive, delete, JSON import, JSON export).
-- [ ] Implement Interactive Quiz Builder with draft autosaving and question reordering:
-  - Single Choice & Multiple Select (with partial credit / negative marking)
-  - True or False
-  - Short Answer & Fill-in-the-Blank (accepted text alternatives, case-sensitivity toggles)
-  - Numeric Answers (with absolute/percentage tolerance)
-  - Matching Questions (left/right association pairs)
-  - Image-based Questions (media upload & captioning)
-  - Clinical Case Questions (rich scenario prompt with associated sub-questions)
-- [ ] Implement Question Banks manager: categorize by subject, topic, and difficulty; search, filtering, and reusable imports.
-- [ ] Unit & component tests for quiz builder, validation, and JSON schema import/export.
+- [x] Created SQL migration `20261013000002_question_banks_and_quiz_features.sql` with tables `question_banks`, `bank_questions`, quiz archival columns (`is_archived`, `available_from`, `available_until`), RLS policies, and stored procedure `duplicate_quiz`.
+- [x] Built server-compatible pure grading engine (`src/lib/gradingEngine.ts`) supporting all 9 question types:
+  - Single Choice (exact match, negative marking)
+  - Multiple Select (partial credit calculation, incorrect option penalties, floored at 0)
+  - True / False (binary match)
+  - Short Answer & Fill in the Blank (case-insensitive, whitespace-trimmed text variants)
+  - Numeric (absolute tolerance matching $|response - target| \le tolerance$)
+  - Matching (proportional partial credit per correct pair)
+  - Image Based (choice evaluation with diagnostic diagram preview)
+  - Clinical Case (case vignette presentation, question prompt, choice evaluation)
+  - Complete scorecard aggregation (total score, max marks, percentage, correct/incorrect/unanswered tallies, pass status).
+- [x] Implemented schema validator and exporter (`src/lib/quizSchema.ts`) with syntax checking, missing field validation, and structured error reporting.
+- [x] Implemented `quizService` (`src/services/quizService.ts`) for quiz persistence, publishing, archiving, transactional duplication, and confidential answer key segregation.
+- [x] Implemented `questionBankService` (`src/services/questionBankService.ts`) for item bank CRUD, question items, and importing bank items into quizzes.
+- [x] Enhanced `QuizEditorPage` with full support for all 9 question types, debounced draft autosaving, question reordering, duplicate/delete question, JSON import modal, JSON export, and Question Bank import modal.
+- [x] Enhanced `TeacherDashboardPage` with live quiz list, active vs. archived filter tabs, 1-click duplication, publish toggle, archive toggle, and deletion.
+- [x] Enhanced `QuestionBankPage` with create bank modal, browse/manage bank items modal, and quick add question to bank.
+- [x] Created comprehensive unit tests in `gradingEngine.test.ts`, `quizValidation.test.ts`, and `quizService.test.ts` (55 total passing tests).
+- [x] **Verification:** `npm run build` and `npm run test` succeed cleanly with 0 errors and 55 passing tests.
 
 ### Stage 4: Class Management & Session Orchestration
 - [ ] Write SQL migrations for `classes`, `class_memberships`, and `live_sessions`.

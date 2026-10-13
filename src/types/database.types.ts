@@ -53,6 +53,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
         };
+        Relationships: [];
       };
       classes: {
         Row: {
@@ -85,6 +86,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
         };
+        Relationships: [];
       };
       class_memberships: {
         Row: {
@@ -108,6 +110,7 @@ export interface Database {
           enrolled_at?: string;
           status?: string;
         };
+        Relationships: [];
       };
       quizzes: {
         Row: {
@@ -119,12 +122,15 @@ export interface Database {
           topic: string | null;
           difficulty: string;
           is_published: boolean;
+          is_archived: boolean;
           time_limit_minutes: number | null;
           attempt_limit: number;
           passing_score: number;
           allow_previous_editing: boolean;
           feedback_release: string;
           settings: Json;
+          available_from: string | null;
+          available_until: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -137,12 +143,15 @@ export interface Database {
           topic?: string | null;
           difficulty?: string;
           is_published?: boolean;
+          is_archived?: boolean;
           time_limit_minutes?: number | null;
           attempt_limit?: number;
           passing_score?: number;
           allow_previous_editing?: boolean;
           feedback_release?: string;
           settings?: Json;
+          available_from?: string | null;
+          available_until?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -155,15 +164,19 @@ export interface Database {
           topic?: string | null;
           difficulty?: string;
           is_published?: boolean;
+          is_archived?: boolean;
           time_limit_minutes?: number | null;
           attempt_limit?: number;
           passing_score?: number;
           allow_previous_editing?: boolean;
           feedback_release?: string;
           settings?: Json;
+          available_from?: string | null;
+          available_until?: string | null;
           created_at?: string;
           updated_at?: string;
         };
+        Relationships: [];
       };
       questions: {
         Row: {
@@ -217,6 +230,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
         };
+        Relationships: [];
       };
       question_options: {
         Row: {
@@ -243,6 +257,7 @@ export interface Database {
           media_url?: string | null;
           created_at?: string;
         };
+        Relationships: [];
       };
       question_grading_keys: {
         Row: {
@@ -278,7 +293,104 @@ export interface Database {
           grading_rubric?: string | null;
           created_at?: string;
         };
+        Relationships: [];
       };
+      question_banks: {
+        Row: {
+          id: string;
+          teacher_id: string;
+          name: string;
+          subject: string | null;
+          topic: string | null;
+          difficulty: string;
+          description: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          teacher_id: string;
+          name: string;
+          subject?: string | null;
+          topic?: string | null;
+          difficulty?: string;
+          description?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          teacher_id?: string;
+          name?: string;
+          subject?: string | null;
+          topic?: string | null;
+          difficulty?: string;
+          description?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      bank_questions: {
+        Row: {
+          id: string;
+          bank_id: string;
+          type: QuestionType;
+          prompt: string;
+          clinical_scenario: string | null;
+          explanation: string | null;
+          marks: number;
+          negative_marks: number;
+          allow_partial_credit: boolean;
+          media_url: string | null;
+          metadata: Json;
+          options: Json;
+          grading_key: Json;
+          tags: string[];
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          bank_id: string;
+          type: QuestionType;
+          prompt: string;
+          clinical_scenario?: string | null;
+          explanation?: string | null;
+          marks?: number;
+          negative_marks?: number;
+          allow_partial_credit?: boolean;
+          media_url?: string | null;
+          metadata?: Json;
+          options?: Json;
+          grading_key?: Json;
+          tags?: string[];
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          bank_id?: string;
+          type?: QuestionType;
+          prompt?: string;
+          clinical_scenario?: string | null;
+          explanation?: string | null;
+          marks?: number;
+          negative_marks?: number;
+          allow_partial_credit?: boolean;
+          media_url?: string | null;
+          metadata?: Json;
+          options?: Json;
+          grading_key?: Json;
+          tags?: string[];
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+    };
+    Views: {
+      [_ in never]: never;
     };
     Functions: {
       get_user_role: {
@@ -297,6 +409,17 @@ export interface Database {
         Args: { p_target_user_id: string; p_new_role: UserRole };
         Returns: void;
       };
+      duplicate_quiz: {
+        Args: { p_quiz_id: string; p_new_title?: string };
+        Returns: string;
+      };
+    };
+    Enums: {
+      user_role: UserRole;
+      question_type: QuestionType;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
     };
   };
 }

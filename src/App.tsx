@@ -77,6 +77,16 @@ export const App: React.FC = () => {
               }
             />
             <Route
+              path="/quizzes/:id"
+              element={
+                <ProtectedRoute>
+                  <RequireRole allowedRoles={['teacher', 'admin']}>
+                    <QuizEditorPage />
+                  </RequireRole>
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/question-banks"
               element={
                 <ProtectedRoute>

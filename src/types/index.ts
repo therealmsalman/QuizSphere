@@ -30,7 +30,7 @@ export type AttemptStatus = 'in_progress' | 'submitted' | 'graded' | 'timed_out'
 
 export interface QuestionOption {
   id: string;
-  question_id: string;
+  question_id?: string;
   order_index: number;
   option_text: string;
   media_url?: string;
@@ -63,6 +63,7 @@ export interface Question {
   media_url?: string;
   metadata?: Record<string, unknown>;
   options?: QuestionOption[];
+  grading_key?: QuestionGradingKey;
   created_at: string;
   updated_at: string;
 }
@@ -84,12 +85,15 @@ export interface Quiz {
   topic?: string;
   difficulty: 'easy' | 'medium' | 'hard';
   is_published: boolean;
+  is_archived: boolean;
   time_limit_minutes?: number;
   attempt_limit: number;
   passing_score: number;
   allow_previous_editing: boolean;
   feedback_release: 'immediate_score' | 'post_exam' | 'manual_release';
   settings: QuizSettings;
+  available_from?: string | null;
+  available_until?: string | null;
   questions?: Question[];
   created_at: string;
   updated_at: string;
@@ -104,6 +108,26 @@ export interface QuestionBank {
   difficulty: 'easy' | 'medium' | 'hard';
   description?: string;
   question_count?: number;
+  questions?: BankQuestion[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BankQuestion {
+  id: string;
+  bank_id: string;
+  type: QuestionType;
+  prompt: string;
+  clinical_scenario?: string;
+  explanation?: string;
+  marks: number;
+  negative_marks: number;
+  allow_partial_credit: boolean;
+  media_url?: string;
+  metadata?: Record<string, unknown>;
+  options?: QuestionOption[];
+  grading_key?: QuestionGradingKey;
+  tags: string[];
   created_at: string;
   updated_at: string;
 }
