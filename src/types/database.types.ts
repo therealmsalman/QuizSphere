@@ -34,6 +34,7 @@ export interface Database {
           avatar_url: string | null;
           role: UserRole;
           school_or_institution: string | null;
+          is_suspended: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -44,6 +45,7 @@ export interface Database {
           avatar_url?: string | null;
           role?: UserRole;
           school_or_institution?: string | null;
+          is_suspended?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -54,6 +56,7 @@ export interface Database {
           avatar_url?: string | null;
           role?: UserRole;
           school_or_institution?: string | null;
+          is_suspended?: boolean;
           created_at?: string;
           updated_at?: string;
         };

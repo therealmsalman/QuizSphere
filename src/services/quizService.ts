@@ -28,7 +28,7 @@ export const quizService = {
         const { data, error } = await query;
         if (error) {
           console.warn('[quizService] Supabase query error, falling back to local store:', error.message);
-        } else if (data && data.length > 0) {
+        } else if (data) {
           return data.map((row) => ({
             id: row.id,
             teacher_id: row.teacher_id,

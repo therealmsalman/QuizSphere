@@ -296,24 +296,27 @@ export const sessionService = {
           .limit(1)
           .maybeSingle();
 
-        if (!error && data) {
-          return {
-            id: data.id,
-            room_code: data.room_code,
-            teacher_id: data.teacher_id,
-            quiz_id: data.quiz_id,
-            class_id: data.class_id ?? undefined,
-            mode: data.mode,
-            status: data.status,
-            current_question_index: data.current_question_index,
-            allow_guest_join: data.allow_guest_join,
-            require_waiting_room: data.require_waiting_room,
-            is_locked: data.is_locked,
-            started_at: data.started_at ?? undefined,
-            ended_at: data.ended_at ?? undefined,
-            expires_at: data.expires_at ?? undefined,
-            created_at: data.created_at,
-          };
+        if (!error) {
+          if (data) {
+            return {
+              id: data.id,
+              room_code: data.room_code,
+              teacher_id: data.teacher_id,
+              quiz_id: data.quiz_id,
+              class_id: data.class_id ?? undefined,
+              mode: data.mode,
+              status: data.status,
+              current_question_index: data.current_question_index,
+              allow_guest_join: data.allow_guest_join,
+              require_waiting_room: data.require_waiting_room,
+              is_locked: data.is_locked,
+              started_at: data.started_at ?? undefined,
+              ended_at: data.ended_at ?? undefined,
+              expires_at: data.expires_at ?? undefined,
+              created_at: data.created_at,
+            };
+          }
+          return null;
         }
       } catch (err) {
         console.warn('[sessionService] getActiveSessionForTeacher error:', err);

@@ -74,7 +74,7 @@ export const questionBankService = {
 
         if (error) {
           console.warn('[questionBankService] Supabase error:', error.message);
-        } else if (data && data.length > 0) {
+        } else if (data) {
           return data.map((b) => ({
             id: b.id,
             teacher_id: b.teacher_id,
