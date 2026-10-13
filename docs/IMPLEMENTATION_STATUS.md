@@ -6,7 +6,7 @@
 - **Project Name:** QuizSphere
 - **Directory:** `D:\Projects\QuizSphere`
 - **Lead Developer/Architect:** Antigravity AI (Lead Full Stack Developer, DB Architect, UI Designer, Security Engineer, QA)
-- **Current Phase:** **Phase 0 — Planning & Architectural Design Completed; Awaiting User Approval to Begin Stage 1**
+- **Current Phase:** **Stage 5 Completed & Verified (Trusted Server-Side Grading, Manual Grading, Live Matrix & Analytics); Ready for Stage 6**
 
 ---
 
@@ -18,11 +18,11 @@
 | **Stage 2** | Authentication, Profiles & Route Guards | 🟢 Completed | ✅ Verified (Auth lifecycle, RLS migration, RBAC guards, 25 tests passing) |
 | **Stage 3** | Quiz Builder, 9 Question Types & Question Banks | 🟢 Completed | ✅ Verified (55 tests passing, build passing, persistent editor, banks, duplicate, archive, JSON import/export, grading engine) |
 | **Stage 4** | Live Sessions, Realtime, Waiting Rooms & Exam Arena | 🟢 Completed | ✅ Verified (63 tests passing, build passing, room codes, waiting room gate, student/teacher-paced modes, answer shielding, autosave, reconnection recovery, server deadlines, idempotent submissions) |
-| **Stage 5** | Live Matrix Monitoring & Realtime Presence | 🟡 Next Up | Pending |
-| **Stage 6** | Advanced Analytics, Export & Manual Grading | ⚪ Pending | Pending |
+| **Stage 5** | Trusted Server-Side Grading, Manual Grading, Live Response Matrix & Analytics | 🟢 Completed | ✅ Verified (83 tests passing, build passing, migration 0004, 20 new tests, accepted answers, numeric tolerance, partial credit, negative penalties, manual score override modal, projector mode, CSV export, printable reports) |
+| **Stage 6** | Realtime Classroom Sync & Presences | 🟡 Next Up | Pending |
 | **Stage 7** | Class Management & Student Roster Portals | ⚪ Pending | Pending |
 | **Stage 8** | Administrator Controls & Audit Logging | ⚪ Pending | Pending |
-| **Stage 9** | Comprehensive Test Suite & Security Hardening | ⚪ Pending | Pending |
+| **Stage 9** | Quality Assurance, E2E Testing & Security Hardening | ⚪ Pending | Pending |
 | **Stage 10**| Production Polish & Deployment Docs | ⚪ Pending | Pending |
 
 *Legend: ⚪ Pending | 🟡 In Progress / Next Up | 🟢 Completed | 🔴 Blocked*
@@ -113,22 +113,49 @@
   - Direct "Launch Live" button on every quiz card in the assessments list.
 - [x] **Verification:** `npm run build` (0 TS errors, clean Vite production bundle) and `npm test` (63/63 passing tests across 9 test files).
 
-### Stage 6: Real-Time Classroom & Live Monitor
+### Stage 5: Trusted Server-Side Grading, Manual Grading, Live Matrix & Analytics
+- [x] Created SQL migration `20261013000004_grading_analytics_and_manual_scores.sql`:
+  - Added columns to `answers`: `negative_marks_applied`, `is_unanswered`, `is_manually_graded`, `manual_score`, `manual_feedback`, `graded_by`.
+  - Added columns to `results`: `duration_seconds`, `is_manually_adjusted`, `adjusted_by`, `adjusted_at`.
+  - Created procedure `release_session_results(p_session_id, p_is_released)`: authoritatively updates `is_released_to_student` for all session attempts with teacher/admin access control.
+  - Created procedure `override_answer_score(p_answer_id, p_manual_score, p_manual_feedback)`: securely clamps manual marks ($[0, \text{max\_marks}]$), recalculates total score, percentage, pass status, and updates `results`.
+  - Created procedure `get_session_analytics(p_session_id)`: aggregates class average, median, high/low, pass rate, completion times, score distribution buckets, and question-level accuracy.
+- [x] Updated TypeScript types (`src/types/database.types.ts` & `src/types/index.ts`) with `SessionAnalytics`, `ScoreDistributionBucket`, `QuestionAccuracyMetric`, `TopicPerformanceMetric`, and `StudentMatrixRow`.
+- [x] Enhanced `sessionService` (`src/services/sessionService.ts`):
+  - Seeded demo session `sess-demo-001` with 5 realistic student attempts with full answer records, scored results, and manual grading records.
+  - Enhanced `submitAttempt` with `partial_count`, accurate duration calculation, and unanswered tracking.
+  - Added `getAttemptById`, `getAttemptsForSession`, `getAnswersForAttempt`, `getResultByAttemptId`, `getResultsForSession`, `overrideAnswerScore`, `releaseSessionResults`.
+- [x] Implemented `analyticsService` (`src/services/analyticsService.ts`):
+  - Full analytics calculation aggregating class average %, median %, pass rate, high/low scores, score distribution buckets, question accuracy, and topic performance.
+  - RFC 4180-compliant `exportResultsToCsv` generating downloadable CSV files with student rows and class average footer.
+  - One-click file downloader `downloadCsv`.
+- [x] Upgraded `ResultsPage` (`/results/:sessionId` and `/results`):
+  - Socrative-style Live Student Response Matrix: color-coded answer pills (`✓` green, `½` amber, `✗` rose, `-` slate, `📝` blue for manual grade).
+  - Interactive Manual Grading Modal: clicking any cell displays student's submitted response, rubric/explanation, editable manual score input (clamped 0 to max marks), teacher feedback textarea, and instant recalculation.
+  - Result Visibility Toggle: teacher button to release/withhold results from students.
+  - Student security screen: polite locked state when teacher has withheld results.
+  - Projector Mode: "Hide Student Names" anonymizes names into "Student 1", "Student 2".
+  - Search & Filters: filter by all, passed, or needs review.
+  - KPI cards: Class average %, Median %, Pass rate %, Score range, Avg duration.
+  - Score distribution progress bars & question difficulty breakdown with "Frequently Missed" flags (<60% accuracy).
+  - Print-ready report styling (`window.print()`).
+- [x] Created comprehensive test suite `tests/unit/gradingAndAnalytics.test.ts` (20 new tests, 83 total passing across project):
+  - Accepted text answers & synonyms matching.
+  - Numeric tolerance bounds checks.
+  - Matching questions with partial credit & negative penalties.
+  - Multiple select partial credit with penalties and zero flooring.
+  - Unanswered question rules & rounding to 1 decimal place.
+  - Idempotent score calculations.
+  - Manual score overrides & recalculation with bounding.
+  - Teacher result release toggle.
+  - RFC 4180 CSV export generation.
+- [x] **Verification:** `npm run build` (clean Vite build, 0 TS errors) and `npm test` (83/83 passing tests across 10 test files).
+
+### Stage 6: Realtime Classroom Sync & Presences
 - [ ] Supabase Realtime channel setup (`room:{code}`) with Presence tracking.
 - [ ] Broadcast channel for teacher step events (`STEP_QUESTION`, `PAUSE_SESSION`, `END_SESSION`).
-- [ ] Socrative-style Live Teacher Matrix grid (Student $\times$ Question status cells).
-- [ ] Teacher controls: show/hide student names, show/hide responses, advance question, release feedback.
-- [ ] Live summary telemetry (class accuracy percentage, completion status).
-
-### Stage 7: Authoritative Grading Engine & Analytics
-- [ ] Server-side grading stored procedure (`submit_student_answer` / `grade_attempt`):
-  - Exact answer matching, accepted text variants, numeric tolerance check, matching pair evaluation, multiple select scoring, partial credit, and negative marking.
-  - Rounding rules, unanswered question defaults (0 marks), and completion time calculation.
-- [ ] Teacher grading interface for manual review of open-ended responses.
-- [ ] Results & Analytics Dashboard:
-  - Class averages, score distributions, pass rates, question accuracy, frequently missed questions, topic performance.
-  - Export to CSV and printable summary reports.
-  - Student personal history & permitted scorecard view (`/history`, `/results/:sessionId`).
+- [ ] Live student presence indicator pills in teacher lobby and matrix.
+- [ ] Live summary telemetry (class accuracy percentage, live completion count).
 
 ### Stage 8: Administrator Controls & Audit Logging
 - [ ] Migration for `audit_events` table and triggers.
@@ -161,4 +188,4 @@
 ---
 
 ## Current Blockers / Open Items
-- None. Waiting for user's go-ahead to begin Stage 1 implementation.
+- None. Stage 5 verified (83/83 passing tests, clean production build). Ready for user instruction for Stage 6.

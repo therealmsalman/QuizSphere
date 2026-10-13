@@ -48,12 +48,136 @@ const defaultDemoSession: LiveSession = {
   allow_guest_join: true,
   require_waiting_room: false,
   is_locked: false,
-  total_participants: 24,
-  started_at: new Date(Date.now() - 1000 * 60 * 10).toISOString(),
-  expires_at: new Date(Date.now() + 1000 * 60 * 50).toISOString(),
-  created_at: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+  total_participants: 5,
+  started_at: new Date(Date.now() - 1000 * 60 * 25).toISOString(),
+  expires_at: new Date(Date.now() + 1000 * 60 * 35).toISOString(),
+  created_at: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
 };
 memorySessions.set(defaultDemoSession.id, defaultDemoSession);
+
+// Seed demo participants, attempts, answers, and results
+const seedDemoData = () => {
+  interface DemoStudentAnswer {
+    opts?: string[];
+    text?: string;
+    num?: number;
+  }
+  const demoRoster: Array<{
+    name: string;
+    pId: string;
+    aId: string;
+    duration: number;
+    answers: Record<string, DemoStudentAnswer>;
+  }> = [
+    { name: 'Alex Rivera', pId: 'part-demo-001', aId: 'att-demo-001', duration: 840, answers: { 'q-101': { opts: ['opt-101b'] }, 'q-102': { opts: ['opt-102a', 'opt-102b'] }, 'q-103': { opts: ['opt-103a'] }, 'q-104': { num: 2 }, 'q-105': { opts: ['opt-105b'] } } },
+    { name: 'Maya Chen', pId: 'part-demo-002', aId: 'att-demo-002', duration: 620, answers: { 'q-101': { opts: ['opt-101b'] }, 'q-102': { opts: ['opt-102a', 'opt-102b', 'opt-102d'] }, 'q-103': { opts: ['opt-103a'] }, 'q-104': { num: 2 }, 'q-105': { opts: ['opt-105b'] } } },
+    { name: 'Liam Vance', pId: 'part-demo-003', aId: 'att-demo-003', duration: 1100, answers: { 'q-101': { opts: ['opt-101a'] }, 'q-102': { opts: ['opt-102c'] }, 'q-103': { opts: ['opt-103a'] }, 'q-104': { num: 2 }, 'q-105': { opts: ['opt-105a'] } } },
+    { name: 'Priya Patel', pId: 'part-demo-004', aId: 'att-demo-004', duration: 750, answers: { 'q-101': { opts: ['opt-101b'] }, 'q-102': { opts: ['opt-102a', 'opt-102b', 'opt-102d'] }, 'q-103': { opts: ['opt-103b'] }, 'q-104': { num: 2 }, 'q-105': { opts: ['opt-105b'] } } },
+    { name: 'David Kim', pId: 'part-demo-005', aId: 'att-demo-005', duration: 920, answers: { 'q-101': { opts: ['opt-101b'] }, 'q-102': { opts: ['opt-102a'] }, 'q-103': { opts: ['opt-103a'] }, 'q-104': { num: 4 }, 'q-105': { opts: [] } } },
+  ];
+
+  const quiz = DEMO_QUIZZES[0]!;
+  const participantsList: Participant[] = [];
+
+  demoRoster.forEach((student) => {
+    const participant: Participant = {
+      id: student.pId,
+      session_id: defaultDemoSession.id,
+      student_name: student.name,
+      is_approved: true,
+      joined_at: new Date(Date.now() - 1000 * 60 * 25).toISOString(),
+      last_ping_at: new Date().toISOString(),
+    };
+    participantsList.push(participant);
+
+    const attempt: Attempt = {
+      id: student.aId,
+      session_id: defaultDemoSession.id,
+      quiz_id: defaultDemoSession.quiz_id,
+      participant_id: student.pId,
+      attempt_number: 1,
+      status: 'submitted',
+      started_at: new Date(Date.now() - 1000 * student.duration).toISOString(),
+      submitted_at: new Date().toISOString(),
+      duration_seconds: student.duration,
+    };
+    memoryAttempts.set(attempt.id, attempt);
+
+    const answersMap = new Map<string, Answer>();
+    let totalScore = 0;
+    let maxScore = 0;
+    let correctCount = 0;
+    let incorrectCount = 0;
+    let partialCount = 0;
+    let unansweredCount = 0;
+
+    (quiz.questions || []).forEach((q) => {
+      maxScore += q.marks;
+      const resp = student.answers[q.id as keyof typeof student.answers];
+      if (!resp) {
+        unansweredCount++;
+        return;
+      }
+
+      const gradeRes = gradeQuestion(q, {
+        question_id: q.id,
+        selected_option_ids: resp.opts,
+        text_response: resp.text,
+        numeric_response: resp.num,
+      });
+
+      const ans: Answer = {
+        id: `ans-${student.aId}-${q.id}`,
+        attempt_id: student.aId,
+        question_id: q.id,
+        selected_option_ids: resp.opts || [],
+        text_response: resp.text,
+        numeric_response: resp.num,
+        is_flagged_for_review: false,
+        is_correct: gradeRes.is_correct,
+        is_partial: gradeRes.is_partial,
+        score_awarded: gradeRes.score_awarded,
+        negative_marks_applied: gradeRes.negative_marks_applied,
+        is_unanswered: gradeRes.is_unanswered,
+        saved_at: new Date(Date.now() - 1000 * 60 * 5).toISOString(),
+      };
+      answersMap.set(q.id, ans);
+
+      totalScore += gradeRes.score_awarded;
+      if (gradeRes.is_unanswered) unansweredCount++;
+      else if (gradeRes.is_correct) correctCount++;
+      else if (gradeRes.is_partial) partialCount++;
+      else incorrectCount++;
+    });
+
+    memoryAnswers.set(student.aId, answersMap);
+
+    totalScore = Math.max(0, Math.round(totalScore * 100) / 100);
+    const percentage = maxScore > 0 ? Math.round((totalScore / maxScore) * 1000) / 10 : 0.0;
+    const passed = percentage >= (quiz.passing_score || 60);
+
+    const result: Result = {
+      id: `res-${student.aId}`,
+      attempt_id: student.aId,
+      total_score: totalScore,
+      max_possible_score: maxScore,
+      percentage,
+      correct_count: correctCount,
+      incorrect_count: incorrectCount,
+      partial_count: partialCount,
+      unanswered_count: unansweredCount,
+      passed,
+      is_released_to_student: true,
+      released_at: new Date().toISOString(),
+      duration_seconds: student.duration,
+      created_at: new Date().toISOString(),
+    };
+    memoryResults.set(student.aId, result);
+  });
+
+  memoryParticipants.set(defaultDemoSession.id, participantsList);
+};
+seedDemoData();
 
 export const sessionService = {
   /**
@@ -506,9 +630,11 @@ export const sessionService = {
             percentage: Number(raw.percentage) || 0,
             correct_count: Number(raw.correct_count) || 0,
             incorrect_count: Number(raw.incorrect_count) || 0,
+            partial_count: Number(raw.partial_count) || 0,
             unanswered_count: Number(raw.unanswered_count) || 0,
             passed: Boolean(raw.passed),
             is_released_to_student: Boolean(raw.is_released_to_student),
+            duration_seconds: Number(raw.duration_seconds) || undefined,
             created_at: new Date().toISOString(),
           };
         }
@@ -535,6 +661,7 @@ export const sessionService = {
     let maxScore = 0;
     let correctCount = 0;
     let incorrectCount = 0;
+    let partialCount = 0;
     let unansweredCount = 0;
 
     (quiz.questions || []).forEach((q) => {
@@ -549,14 +676,23 @@ export const sessionService = {
         question_id: q.id,
         selected_option_ids: ans.selected_option_ids,
         text_response: ans.text_response,
+        numeric_response: ans.numeric_response,
         matching_pairs: ans.matching_pairs,
       });
 
+      ans.is_correct = gradeRes.is_correct;
+      ans.is_partial = gradeRes.is_partial;
+      ans.score_awarded = gradeRes.score_awarded;
+      ans.negative_marks_applied = gradeRes.negative_marks_applied;
+      ans.is_unanswered = gradeRes.is_unanswered;
+
       totalScore += gradeRes.score_awarded;
-      if (gradeRes.is_correct) {
-        correctCount++;
-      } else if (gradeRes.is_unanswered) {
+      if (gradeRes.is_unanswered) {
         unansweredCount++;
+      } else if (gradeRes.is_correct) {
+        correctCount++;
+      } else if (gradeRes.is_partial) {
+        partialCount++;
       } else {
         incorrectCount++;
       }
@@ -566,8 +702,13 @@ export const sessionService = {
     const percentage = maxScore > 0 ? Math.round((totalScore / maxScore) * 1000) / 10 : 0.0;
     const passed = percentage >= (quiz.passing_score || 60);
 
+    const now = new Date().toISOString();
     attempt.status = 'submitted';
-    attempt.submitted_at = new Date().toISOString();
+    attempt.submitted_at = now;
+    const durationSeconds = attempt.started_at
+      ? Math.max(1, Math.round((new Date(now).getTime() - new Date(attempt.started_at).getTime()) / 1000))
+      : 360;
+    attempt.duration_seconds = durationSeconds;
 
     const result: Result = {
       id: `res-${Date.now()}-${attemptId}`,
@@ -577,10 +718,12 @@ export const sessionService = {
       percentage,
       correct_count: correctCount,
       incorrect_count: incorrectCount,
+      partial_count: partialCount,
       unanswered_count: unansweredCount,
       passed,
       is_released_to_student: quiz.feedback_release === 'immediate_score',
-      created_at: new Date().toISOString(),
+      duration_seconds: durationSeconds,
+      created_at: now,
     };
 
     memoryResults.set(attemptId, result);
@@ -736,5 +879,319 @@ export const sessionService = {
     }
 
     return memorySessions.get(sessionId) || null;
+  },
+
+  /**
+   * Fetches an attempt by ID.
+   */
+  async getAttemptById(attemptId: string): Promise<Attempt | null> {
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase
+          .from('attempts')
+          .select('*')
+          .eq('id', attemptId)
+          .single();
+        if (!error && data) {
+          return {
+            id: data.id,
+            session_id: data.session_id ?? undefined,
+            quiz_id: data.quiz_id,
+            participant_id: data.participant_id ?? undefined,
+            student_id: data.student_id ?? undefined,
+            attempt_number: data.attempt_number,
+            status: data.status,
+            started_at: data.started_at,
+            submitted_at: data.submitted_at ?? undefined,
+            duration_seconds: data.duration_seconds ?? undefined,
+          };
+        }
+      } catch (err) {
+        console.warn('[sessionService] getAttemptById error:', err);
+      }
+    }
+    return memoryAttempts.get(attemptId) || null;
+  },
+
+  /**
+   * Fetches all attempts for a live session.
+   */
+  async getAttemptsForSession(sessionId: string): Promise<Attempt[]> {
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase
+          .from('attempts')
+          .select('*')
+          .eq('session_id', sessionId);
+        if (!error && data) {
+          return data.map((d) => ({
+            id: d.id,
+            session_id: d.session_id ?? undefined,
+            quiz_id: d.quiz_id,
+            participant_id: d.participant_id ?? undefined,
+            student_id: d.student_id ?? undefined,
+            attempt_number: d.attempt_number,
+            status: d.status,
+            started_at: d.started_at,
+            submitted_at: d.submitted_at ?? undefined,
+            duration_seconds: d.duration_seconds ?? undefined,
+          }));
+        }
+      } catch (err) {
+        console.warn('[sessionService] getAttemptsForSession error:', err);
+      }
+    }
+    return Array.from(memoryAttempts.values()).filter((a) => a.session_id === sessionId);
+  },
+
+  /**
+   * Fetches all answers for an attempt.
+   */
+  async getAnswersForAttempt(attemptId: string): Promise<Answer[]> {
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase
+          .from('answers')
+          .select('*')
+          .eq('attempt_id', attemptId);
+        if (!error && data) {
+          return data.map((row) => ({
+            id: row.id,
+            attempt_id: row.attempt_id,
+            question_id: row.question_id,
+            selected_option_ids: row.selected_option_ids || [],
+            text_response: row.text_response ?? undefined,
+            numeric_response: row.numeric_response !== null ? Number(row.numeric_response) : undefined,
+            matching_pairs: (row.matching_pairs as Record<string, string>) || {},
+            is_flagged_for_review: row.is_flagged_for_review,
+            is_correct: row.is_correct ?? undefined,
+            is_partial: row.is_partial ?? undefined,
+            score_awarded: Number(row.score_awarded) || 0,
+            saved_at: row.saved_at,
+          }));
+        }
+      } catch (err) {
+        console.warn('[sessionService] getAnswersForAttempt error:', err);
+      }
+    }
+    const map = memoryAnswers.get(attemptId);
+    return map ? Array.from(map.values()) : [];
+  },
+
+  /**
+   * Fetches result by attempt ID.
+   */
+  async getResultByAttemptId(attemptId: string): Promise<Result | null> {
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase
+          .from('results')
+          .select('*')
+          .eq('attempt_id', attemptId)
+          .single();
+        if (!error && data) {
+          return {
+            id: data.id,
+            attempt_id: data.attempt_id,
+            total_score: Number(data.total_score) || 0,
+            max_possible_score: Number(data.max_possible_score) || 0,
+            percentage: Number(data.percentage) || 0,
+            correct_count: data.correct_count,
+            incorrect_count: data.incorrect_count,
+            partial_count: data.partial_count,
+            unanswered_count: data.unanswered_count,
+            passed: data.passed,
+            is_released_to_student: data.is_released_to_student,
+            released_at: data.released_at ?? undefined,
+            duration_seconds: (data as Record<string, unknown>).duration_seconds !== undefined ? Number((data as Record<string, unknown>).duration_seconds) : undefined,
+            created_at: data.created_at,
+          };
+        }
+      } catch (err) {
+        console.warn('[sessionService] getResultByAttemptId error:', err);
+      }
+    }
+    return memoryResults.get(attemptId) || null;
+  },
+
+  /**
+   * Fetches all results for a session.
+   */
+  async getResultsForSession(sessionId: string): Promise<Result[]> {
+    const attempts = await this.getAttemptsForSession(sessionId);
+    const results: Result[] = [];
+    for (const att of attempts) {
+      const res = await this.getResultByAttemptId(att.id);
+      if (res) results.push(res);
+    }
+    return results;
+  },
+
+  /**
+   * Teacher manually overrides an individual answer score.
+   */
+  async overrideAnswerScore(
+    answerId: string,
+    manualScore: number,
+    feedback?: string
+  ): Promise<{ result: Result; answer: Answer }> {
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase.rpc('override_answer_score', {
+          p_answer_id: answerId,
+          p_manual_score: manualScore,
+          p_manual_feedback: feedback || null,
+        });
+        if (!error && data) {
+          const raw = data as Record<string, unknown>;
+          const attemptId = raw.attempt_id as string;
+          const updatedResult = await this.getResultByAttemptId(attemptId);
+          const answers = await this.getAnswersForAttempt(attemptId);
+          const updatedAnswer = answers.find((a) => a.id === answerId);
+          if (updatedResult && updatedAnswer) {
+            return { result: updatedResult, answer: updatedAnswer };
+          }
+        }
+      } catch (err) {
+        console.warn('[sessionService] override_answer_score RPC exception, falling back:', err);
+      }
+    }
+
+    // In-Memory Fallback
+    let targetAnswer: Answer | undefined;
+    let targetAttemptId: string | undefined;
+
+    for (const [aId, map] of memoryAnswers.entries()) {
+      for (const ans of map.values()) {
+        if (ans.id === answerId) {
+          targetAnswer = ans;
+          targetAttemptId = aId;
+          break;
+        }
+      }
+      if (targetAnswer) break;
+    }
+
+    if (!targetAnswer || !targetAttemptId) {
+      throw new Error(`Answer with ID "${answerId}" not found.`);
+    }
+
+    const attempt = memoryAttempts.get(targetAttemptId);
+    const quiz = attempt
+      ? DEMO_QUIZZES.find((q) => q.id === attempt.quiz_id) || DEMO_QUIZZES[0]!
+      : DEMO_QUIZZES[0]!;
+    const question = quiz.questions?.find((q) => q.id === targetAnswer!.question_id);
+    const maxMarks = question?.marks || 1;
+
+    const clampedScore = Math.max(0, Math.min(manualScore, maxMarks));
+    targetAnswer.manual_score = clampedScore;
+    targetAnswer.score_awarded = clampedScore;
+    targetAnswer.manual_feedback = feedback;
+    targetAnswer.is_manually_graded = true;
+    targetAnswer.is_correct = clampedScore >= maxMarks;
+    targetAnswer.is_partial = clampedScore > 0 && clampedScore < maxMarks;
+    targetAnswer.is_unanswered = false;
+
+    // Recalculate result for the attempt
+    const answersMap = memoryAnswers.get(targetAttemptId);
+    let totalScore = 0;
+    let maxPossible = 0;
+    let correctCount = 0;
+    let partialCount = 0;
+    let incorrectCount = 0;
+    let unansweredCount = 0;
+
+    (quiz.questions || []).forEach((q) => {
+      maxPossible += q.marks;
+      const ans = answersMap?.get(q.id);
+      if (!ans || ans.is_unanswered) {
+        unansweredCount++;
+      } else {
+        totalScore += ans.score_awarded ?? 0;
+        if (ans.is_correct) correctCount++;
+        else if (ans.is_partial) partialCount++;
+        else incorrectCount++;
+      }
+    });
+
+    totalScore = Math.max(0, Math.round(totalScore * 100) / 100);
+    const percentage = maxPossible > 0 ? Math.round((totalScore / maxPossible) * 1000) / 10 : 0.0;
+    const passed = percentage >= (quiz.passing_score || 60);
+
+    let result = memoryResults.get(targetAttemptId);
+    if (!result) {
+      result = {
+        id: `res-${Date.now()}-${targetAttemptId}`,
+        attempt_id: targetAttemptId,
+        total_score: totalScore,
+        max_possible_score: maxPossible,
+        percentage,
+        correct_count: correctCount,
+        incorrect_count: incorrectCount,
+        partial_count: partialCount,
+        unanswered_count: unansweredCount,
+        passed,
+        is_released_to_student: true,
+        created_at: new Date().toISOString(),
+      };
+    } else {
+      result.total_score = totalScore;
+      result.max_possible_score = maxPossible;
+      result.percentage = percentage;
+      result.correct_count = correctCount;
+      result.partial_count = partialCount;
+      result.incorrect_count = incorrectCount;
+      result.unanswered_count = unansweredCount;
+      result.passed = passed;
+      result.is_manually_adjusted = true;
+      result.adjusted_at = new Date().toISOString();
+    }
+
+    memoryResults.set(targetAttemptId, result);
+    return { result, answer: targetAnswer };
+  },
+
+  /**
+   * Release or withhold results to students in a session.
+   */
+  async releaseSessionResults(sessionId: string, isReleased: boolean): Promise<number> {
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase.rpc('release_session_results', {
+          p_session_id: sessionId,
+          p_is_released: isReleased,
+        });
+        if (!error && typeof data === 'number') {
+          return data;
+        }
+      } catch (err) {
+        console.warn('[sessionService] release_session_results RPC exception:', err);
+      }
+    }
+
+    let count = 0;
+    const attempts = Array.from(memoryAttempts.values()).filter((a) => a.session_id === sessionId);
+    attempts.forEach((a) => {
+      const res = memoryResults.get(a.id);
+      if (res) {
+        res.is_released_to_student = isReleased;
+        res.released_at = isReleased ? new Date().toISOString() : undefined;
+        count++;
+      }
+    });
+    return count;
+  },
+
+  /**
+   * Direct access to memory stores for analytical and test utilities.
+   */
+  getMemoryStore() {
+    return {
+      sessions: memorySessions,
+      participants: memoryParticipants,
+      attempts: memoryAttempts,
+      answers: memoryAnswers,
+      results: memoryResults,
+    };
   },
 };

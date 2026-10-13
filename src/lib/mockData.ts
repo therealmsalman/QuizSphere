@@ -258,6 +258,7 @@ export const DEMO_STUDENT_RESULT: Result = {
   percentage: 81.82,
   correct_count: 4,
   incorrect_count: 1,
+  partial_count: 0,
   unanswered_count: 0,
   passed: true,
   is_released_to_student: true,

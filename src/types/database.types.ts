@@ -695,6 +695,27 @@ export interface Database {
         };
         Returns: Json;
       };
+      override_answer_score: {
+        Args: {
+          p_answer_id: string;
+          p_manual_score: number;
+          p_manual_feedback?: string | null;
+        };
+        Returns: Json;
+      };
+      release_session_results: {
+        Args: {
+          p_session_id: string;
+          p_is_released: boolean;
+        };
+        Returns: number;
+      };
+      get_session_analytics: {
+        Args: {
+          p_session_id: string;
+        };
+        Returns: Json;
+      };
     };
     Enums: {
       user_role: UserRole;

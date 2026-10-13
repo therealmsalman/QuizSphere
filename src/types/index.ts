@@ -181,11 +181,19 @@ export interface Answer {
   question_id: string;
   selected_option_ids: string[];
   text_response?: string;
+  numeric_response?: number;
   matching_pairs?: Record<string, string>;
   is_flagged_for_review: boolean;
   is_correct?: boolean;
   is_partial?: boolean;
   score_awarded?: number;
+  negative_marks_applied?: number;
+  is_unanswered?: boolean;
+  is_manually_graded?: boolean;
+  manual_score?: number;
+  manual_feedback?: string;
+  graded_by?: string;
+  graded_at?: string;
   saved_at: string;
 }
 
@@ -197,11 +205,98 @@ export interface Result {
   percentage: number;
   correct_count: number;
   incorrect_count: number;
+  partial_count: number;
   unanswered_count: number;
   passed: boolean;
   is_released_to_student: boolean;
   released_at?: string;
+  duration_seconds?: number;
+  is_manually_adjusted?: boolean;
+  adjusted_by?: string;
+  adjusted_at?: string;
   created_at: string;
+}
+
+export interface ScoreDistributionBucket {
+  label: string;
+  count: number;
+  percentage?: number;
+}
+
+export interface QuestionAccuracyMetric {
+  question_id: string;
+  order_index: number;
+  prompt: string;
+  type: QuestionType;
+  marks: number;
+  total_answers: number;
+  correct_count: number;
+  partial_count: number;
+  incorrect_count: number;
+  unanswered_count: number;
+  average_score: number;
+  accuracy_percentage: number;
+  is_frequently_missed: boolean;
+  topic?: string;
+}
+
+export interface TopicPerformanceMetric {
+  topic: string;
+  question_count: number;
+  average_accuracy_percentage: number;
+}
+
+export interface StudentMatrixAnswerCell {
+  answer_id: string;
+  question_id: string;
+  is_correct?: boolean;
+  is_partial?: boolean;
+  is_unanswered?: boolean;
+  is_manually_graded?: boolean;
+  manual_score?: number;
+  manual_feedback?: string;
+  score_awarded: number;
+  max_marks: number;
+  selected_option_ids?: string[];
+  text_response?: string;
+  numeric_response?: number;
+  matching_pairs?: Record<string, string>;
+}
+
+export interface StudentMatrixRow {
+  participant_id: string;
+  student_name: string;
+  student_id?: string;
+  attempt_id: string;
+  status: AttemptStatus;
+  total_score: number;
+  max_possible_score: number;
+  percentage: number;
+  passed: boolean;
+  duration_seconds?: number;
+  is_released_to_student: boolean;
+  submitted_at?: string;
+  answers: Record<string, StudentMatrixAnswerCell>;
+}
+
+export interface SessionAnalytics {
+  session_id: string;
+  room_code: string;
+  quiz_id: string;
+  quiz_title: string;
+  passing_score: number;
+  total_participants: number;
+  total_submissions: number;
+  class_average_percentage: number;
+  median_percentage: number;
+  highest_score: number;
+  lowest_score: number;
+  pass_rate_percentage: number;
+  average_duration_seconds: number;
+  score_distribution: ScoreDistributionBucket[];
+  question_accuracies: QuestionAccuracyMetric[];
+  topic_performances: TopicPerformanceMetric[];
+  matrix: StudentMatrixRow[];
 }
 
 export interface ClassGroup {
