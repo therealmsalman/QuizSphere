@@ -432,63 +432,63 @@ USING (public.is_admin())
 WITH CHECK (public.is_admin());
 
 -- 12. Supabase Storage Setup & Security Policies for 'quiz-assets'
-DO $$
-BEGIN
-    -- Check if storage schema exists (standard in Supabase environments)
-    IF EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'storage') THEN
-        -- Create 'quiz-assets' bucket if not already configured
-        INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-        VALUES (
-            'quiz-assets',
-            'quiz-assets',
-            true, -- Public read for diagnostic diagrams and question illustrations
-            5242880, -- 5 MB upload limit
-            ARRAY['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml']
-        )
-        ON CONFLICT (id) DO UPDATE SET
-            public = true,
-            file_size_limit = 5242880,
-            allowed_mime_types = ARRAY['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml'];
 
-        -- Enable RLS on storage.objects if not already enabled
-        ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+-- Create 'quiz-assets' bucket if not already configured
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+    'quiz-assets',
+    'quiz-assets',
+    true, -- Public read for diagnostic diagrams and question illustrations
+    5242880, -- 5 MB upload limit
+    ARRAY['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml']
+)
+ON CONFLICT (id) DO UPDATE SET
+    public = true,
+    file_size_limit = 5242880,
+    allowed_mime_types = ARRAY['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml'];
 
-        -- Policy: Anyone can view quiz-assets (read-only)
-        DROP POLICY IF EXISTS "Quiz assets are publicly readable" ON storage.objects;
-        CREATE POLICY "Quiz assets are publicly readable"
-        ON storage.objects FOR SELECT
-        USING (bucket_id = 'quiz-assets');
+-- Note: Row Level Security is already enabled on storage.objects by default in Supabase.
+-- Running 'ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY' fails with ERROR 42501
+-- because storage.objects is owned by supabase_storage_admin, not the executing postgres role.
 
-        -- Policy: Only authenticated teachers and admins can upload quiz assets
-        DROP POLICY IF EXISTS "Teachers and admins can upload quiz assets" ON storage.objects;
-        CREATE POLICY "Teachers and admins can upload quiz assets"
-        ON storage.objects FOR INSERT
-        WITH CHECK (
-            bucket_id = 'quiz-assets'
-            AND (public.is_teacher() OR public.is_admin())
-        );
+-- Policy: Anyone can view quiz-assets (read-only)
+DROP POLICY IF EXISTS "Quiz assets are publicly readable" ON storage.objects;
+CREATE POLICY "Quiz assets are publicly readable"
+ON storage.objects FOR SELECT
+USING (bucket_id = 'quiz-assets');
 
-        -- Policy: Object owners or admins can update / delete their uploaded assets
-        DROP POLICY IF EXISTS "Asset owners and admins can update own assets" ON storage.objects;
-        CREATE POLICY "Asset owners and admins can update own assets"
-        ON storage.objects FOR UPDATE
-        USING (
-            bucket_id = 'quiz-assets'
-            AND (
-                auth.uid()::text = (storage.foldername(name))[1]
-                OR public.is_admin()
-            )
-        );
+-- Policy: Only authenticated teachers and admins can upload quiz assets
+DROP POLICY IF EXISTS "Teachers and admins can upload quiz assets" ON storage.objects;
+CREATE POLICY "Teachers and admins can upload quiz assets"
+ON storage.objects FOR INSERT
+TO authenticated
+WITH CHECK (
+    bucket_id = 'quiz-assets'
+    AND (public.is_teacher() OR public.is_admin())
+);
 
-        DROP POLICY IF EXISTS "Asset owners and admins can delete own assets" ON storage.objects;
-        CREATE POLICY "Asset owners and admins can delete own assets"
-        ON storage.objects FOR DELETE
-        USING (
-            bucket_id = 'quiz-assets'
-            AND (
-                auth.uid()::text = (storage.foldername(name))[1]
-                OR public.is_admin()
-            )
-        );
-    END IF;
-END $$;
+-- Policy: Object owners or admins can update their uploaded assets
+DROP POLICY IF EXISTS "Asset owners and admins can update own assets" ON storage.objects;
+CREATE POLICY "Asset owners and admins can update own assets"
+ON storage.objects FOR UPDATE
+TO authenticated
+USING (
+    bucket_id = 'quiz-assets'
+    AND (
+        auth.uid()::text = (storage.foldername(name))[1]
+        OR public.is_admin()
+    )
+);
+
+-- Policy: Object owners or admins can delete their uploaded assets
+DROP POLICY IF EXISTS "Asset owners and admins can delete own assets" ON storage.objects;
+CREATE POLICY "Asset owners and admins can delete own assets"
+ON storage.objects FOR DELETE
+TO authenticated
+USING (
+    bucket_id = 'quiz-assets'
+    AND (
+        auth.uid()::text = (storage.foldername(name))[1]
+        OR public.is_admin()
+    )
+);
