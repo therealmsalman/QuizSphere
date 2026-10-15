@@ -8,7 +8,7 @@
 
 - 👨‍🏫 **Teacher Command Center:** Author rich quizzes with 9 question types, manage categorized question banks, launch live rooms, and view deep analytics.
 - 📝 **9 Interactive Question Types:** Single Choice, Multiple Select (partial credit & negative marking), True/False, Short Answer, Fill in the Blank, Numeric (with precision tolerance $\pm$), Matching pairs, Image-based diagrams, and Clinical Case scenarios.
-- 💾 **Studio Autosaving & Data Portability:** Debounced draft autosave, question reordering, duplicate/archive assessments, and schema-validated JSON import and export.
+- 💾 **Studio Autosaving & Data Portability:** Debounced, serialized draft saves keep imported and edited question sets from racing each other; includes question reordering, duplicate/archive assessments, and schema-validated JSON import and export.
 - 📚 **Standardized Question Banks:** Curate reusable items organized by academic discipline, subject, topic, and difficulty, and import directly into quizzes.
 - 🚀 **Three Assessment Delivery Modes:**
   - **Teacher-Paced:** Teacher controls the pace and advances questions synchronously for the entire class.
@@ -16,7 +16,7 @@
   - **Practice Mode:** Immediate pedagogical explanations and correctness feedback delivered after each submission.
 - 📊 **Real-Time Live Classroom Monitor:** A live 2D grid matrix (Students $\times$ Questions) updating in real-time via Supabase Realtime channels as students respond.
 - 🎓 **Frictionless Student Experience:** Instant join via alphanumeric room codes (e.g. `QUIZ89`) with no mandatory registration barrier for quick formative checks.
-- 🔒 **Zero-Trust Security & Integrity:** Answer keys are strictly hidden from students before submission. All grading, scores, and time-checks are computed by authoritative PostgreSQL stored procedures.
+- 🔒 **Zero-Trust Security & Integrity:** Answer keys are strictly hidden from students before submission. Correct-option IDs are rebuilt from the saved quiz options, and grading, scores, and time-checks are computed by authoritative PostgreSQL stored procedures.
 - 🛠️ **Administrator Portal:** User role assignment, global room oversight, audit logging, and platform metrics.
 
 ---

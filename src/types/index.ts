@@ -94,6 +94,7 @@ export interface Quiz {
   allow_previous_editing: boolean;
   feedback_release: 'immediate_score' | 'post_exam' | 'manual_release';
   settings: QuizSettings;
+  question_count?: number;
   available_from?: string | null;
   available_until?: string | null;
   questions?: Question[];

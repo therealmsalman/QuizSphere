@@ -274,7 +274,7 @@ export const analyticsService = {
         `"${row.total_score}"`,
         `"${row.max_possible_score}"`,
         `"${row.percentage}%"`,
-        `"${row.passed ? 'PASSED' : 'NEEDS REVIEW'}"`,
+        `"${row.passed ? 'PASSED' : 'NOT PASSED'}"`,
         `"${durationMins}"`,
         ...qScores,
       ].join(',');

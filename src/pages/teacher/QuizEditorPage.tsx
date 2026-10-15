@@ -82,6 +82,10 @@ export const QuizEditorPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const hasInitialized = useRef(false);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  // Autosaves may be triggered again while an earlier save is still writing
+  // questions/options/answer keys. Keep them in order so a stale partial write
+  // cannot race the latest imported or edited question set.
+  const saveQueueRef = useRef<Promise<Quiz | undefined>>(Promise.resolve(undefined));
 
   // Modals State
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -159,8 +163,9 @@ export const QuizEditorPage: React.FC = () => {
   // 2. Perform Save
   const performSave = useCallback(
     async (publishStatus?: boolean) => {
-      setSaveStatus('saving');
-      try {
+      const saveOperation = saveQueueRef.current.catch(() => undefined).then(async () => {
+        setSaveStatus('saving');
+        try {
         // Reserve one persistent ID before awaiting network work so overlapping autosaves
         // cannot each create a separate quiz from the same temporary editor ID.
         if (!quizIdRef.current || quizIdRef.current.startsWith('qz-temp-') || quizIdRef.current.startsWith('new-')) {
@@ -213,12 +218,16 @@ export const QuizEditorPage: React.FC = () => {
             setActiveQuestionId(savedQuestions[activeIndex]!.id);
           }
         }
-        setSaveStatus('saved');
-        return saved;
-      } catch (err) {
-        console.error('Failed to save quiz:', err);
-        setSaveStatus('unsaved');
-      }
+          setSaveStatus('saved');
+          return saved;
+        } catch (err) {
+          console.error('Failed to save quiz:', err);
+          setSaveStatus('unsaved');
+          return undefined;
+        }
+      });
+      saveQueueRef.current = saveOperation;
+      return saveOperation;
     },
     [
       teacherId,

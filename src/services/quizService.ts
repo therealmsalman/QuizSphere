@@ -35,6 +35,21 @@ export const quizService = {
 
     if (!data) return [];
 
+    const quizIds = data.map((quiz) => quiz.id);
+    const { data: questionRows, error: questionCountError } = await supabase
+      .from('questions')
+      .select('quiz_id')
+      .in('quiz_id', quizIds);
+
+    if (questionCountError) {
+      throw new Error(`Failed to load quiz question counts: ${questionCountError.message}`);
+    }
+
+    const questionCounts = new Map<string, number>();
+    questionRows?.forEach(({ quiz_id }) => {
+      questionCounts.set(quiz_id, (questionCounts.get(quiz_id) || 0) + 1);
+    });
+
     return data.map((row) => ({
       id: row.id,
       teacher_id: row.teacher_id,
@@ -56,6 +71,7 @@ export const quizService = {
         allow_partial_credit: true,
         enable_negative_marking: false,
       },
+      question_count: questionCounts.get(row.id) || 0,
       available_from: row.available_from ?? undefined,
       available_until: row.available_until ?? undefined,
       created_at: row.created_at,
@@ -327,14 +343,31 @@ export const quizService = {
       const correctOptionIds = q.options
         ?.filter((o) => o.is_correct)
         .map((o) => o.id) || [];
+      const validGradingKeyOptionIds = q.grading_key?.correct_option_ids?.filter((optionId) =>
+        q.options?.some((option) => option.id === optionId)
+      ) || [];
+      const acceptedTextAnswers = q.grading_key?.accepted_text_answers?.length
+        ? q.grading_key.accepted_text_answers
+        : ((q.metadata as Record<string, unknown> | undefined)?.accepted_answers as string[] | undefined) || [];
+      const matchingPairs = q.grading_key?.matching_pairs?.length
+        ? q.grading_key.matching_pairs
+        : ((q.metadata as Record<string, unknown> | undefined)?.matching_pairs as QuestionGradingKey['matching_pairs']) || [];
 
       const gradingKeyPayload = {
         question_id: qId,
-        correct_option_ids: q.grading_key?.correct_option_ids?.length ? q.grading_key.correct_option_ids : correctOptionIds,
-        accepted_text_answers: q.grading_key?.accepted_text_answers || [],
-        numeric_target: q.grading_key?.numeric_target || (q.metadata as any)?.numeric_target || null,
-        numeric_tolerance: q.grading_key?.numeric_tolerance || (q.metadata as any)?.numeric_tolerance || null,
-        matching_pairs: q.grading_key?.matching_pairs || (q.metadata as any)?.matching_pairs || [],
+        // Import creates fresh option IDs. Prefer the option flags from the
+        // current quiz so an exported grading key cannot retain stale IDs.
+        correct_option_ids: correctOptionIds.length ? correctOptionIds : validGradingKeyOptionIds,
+        accepted_text_answers: acceptedTextAnswers,
+        numeric_target:
+          q.grading_key?.numeric_target ??
+          ((q.metadata as Record<string, unknown> | undefined)?.numeric_target as number | undefined) ??
+          null,
+        numeric_tolerance:
+          q.grading_key?.numeric_tolerance ??
+          ((q.metadata as Record<string, unknown> | undefined)?.numeric_tolerance as number | undefined) ??
+          null,
+        matching_pairs: matchingPairs,
         grading_rubric: q.grading_key?.grading_rubric || null,
       };
 

@@ -507,7 +507,7 @@ export const ResultsPage: React.FC = () => {
                                 variant={row.passed ? 'success' : 'danger'}
                                 size="sm"
                               >
-                                {row.passed ? 'Pass' : 'Review'}
+                                {row.passed ? 'Pass' : 'Below threshold'}
                               </Badge>
                             </div>
                           </td>
@@ -667,7 +667,7 @@ export const ResultsPage: React.FC = () => {
             >
               {analytics.matrix.map((row, idx) => (
                 <option key={row.participant_id} value={idx}>
-                  {row.student_name} ({row.percentage}% • {row.passed ? 'Passed' : 'Needs Review'})
+                  {row.student_name} ({row.percentage}% • {row.passed ? 'Passed' : 'Not passed'})
                 </option>
               ))}
             </select>

@@ -203,6 +203,11 @@ export const TeacherDashboardPage: React.FC = () => {
 
     setLaunchLoading(true);
     try {
+      const verifiedQuiz = await quizService.getQuizById(launchQuizId);
+      if (!verifiedQuiz || !verifiedQuiz.questions?.length) {
+        throw new Error('This quiz has no saved questions. Open the quiz, save its questions, and try again.');
+      }
+
       const selectedQuiz = quizzes.find((q) => q.id === launchQuizId);
       const newSession = await sessionService.createLiveSession({
         teacherId,
@@ -870,7 +875,7 @@ export const TeacherDashboardPage: React.FC = () => {
                       <div className="flex flex-wrap items-center gap-4 text-xs text-navy-500 pt-1">
                         <span className="flex items-center gap-1">
                           <FileQuestion className="h-3.5 w-3.5" />
-                          {quiz.questions?.length || 0} Questions
+                          {quiz.question_count ?? quiz.questions?.length ?? 0} Questions
                         </span>
                         <span className="flex items-center gap-1">
                           <Clock className="h-3.5 w-3.5" />
@@ -1060,7 +1065,7 @@ export const TeacherDashboardPage: React.FC = () => {
                 >
                   {quizzes.map((q) => (
                     <option key={q.id} value={q.id}>
-                      {q.title} ({q.questions?.length || 0} Qs • {q.difficulty})
+                      {q.title} ({q.question_count ?? q.questions?.length ?? 0} Qs • {q.difficulty})
                     </option>
                   ))}
                 </select>

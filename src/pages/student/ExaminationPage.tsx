@@ -340,7 +340,7 @@ export const ExaminationPage: React.FC = () => {
                     <div>
                       <span className="text-navy-400 block">Status</span>
                       <strong className={submissionResult.passed ? 'text-emerald-600 text-base' : 'text-amber-600 text-base'}>
-                        {submissionResult.passed ? 'PASSED' : 'NEEDS REVIEW'}
+                        {submissionResult.passed ? 'PASSED' : 'NOT PASSED'}
                       </strong>
                     </div>
                   </div>

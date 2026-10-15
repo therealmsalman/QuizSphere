@@ -127,8 +127,11 @@ export function validateQuizImport(rawInput: string | unknown): ValidationResult
         errors.push(`Question #${qNum} (${type}): Requires at least 2 choices.`);
       }
       const hasCorrect = options.some((opt) => opt && opt.is_correct === true);
-      if (!hasCorrect && !q.grading_key) {
-        errors.push(`Question #${qNum} (${type}): Must designate at least one correct choice.`);
+      if (!hasCorrect) {
+        errors.push(`Question #${qNum} (${type}): Set is_correct: true on the correct option in the options array.`);
+      }
+      if (type !== 'multiple_select' && options.filter((opt) => opt && opt.is_correct === true).length > 1) {
+        errors.push(`Question #${qNum} (${type}): Only one option can be correct. Use multiple_select when more than one answer is correct.`);
       }
     }
 
