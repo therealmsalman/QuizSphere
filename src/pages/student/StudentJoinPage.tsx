@@ -12,7 +12,8 @@ import { Input } from '../../components/common/Input';
 import { Card, CardContent } from '../../components/common/Card';
 import { sessionService } from '../../services/sessionService';
 import { useAuth } from '../../context/AuthContext';
-import { supabase, isSupabaseConfigured } from '../../lib/supabase';
+import { StudentAssessmentHistoryItem } from '../../types';
+import { Badge } from '../../components/common/Badge';
 
 export const StudentJoinPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -25,8 +26,9 @@ export const StudentJoinPage: React.FC = () => {
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [studentAttempts, setStudentAttempts] = useState<any[]>([]);
+  const [studentAttempts, setStudentAttempts] = useState<StudentAssessmentHistoryItem[]>([]);
   const [isLoadingAttempts, setIsLoadingAttempts] = useState(false);
+  const [attemptsError, setAttemptsError] = useState('');
 
   useEffect(() => {
     const codeFromUrl = searchParams.get('code');
@@ -39,18 +41,18 @@ export const StudentJoinPage: React.FC = () => {
   }, [searchParams, profile]);
 
   useEffect(() => {
-    if (!profile?.id || !isSupabaseConfigured) return;
+    if (!profile?.id) {
+      setStudentAttempts([]);
+      return;
+    }
     const fetchAttempts = async () => {
       setIsLoadingAttempts(true);
+      setAttemptsError('');
       try {
-        const { data } = await supabase
-          .from('attempts')
-          .select('id, quiz_id, status, total_score, max_possible_score, percentage, created_at')
-          .eq('student_id', profile.id)
-          .order('created_at', { ascending: false });
-        setStudentAttempts(data || []);
-      } catch {
+        setStudentAttempts(await sessionService.getStudentAssessmentHistory());
+      } catch (error) {
         setStudentAttempts([]);
+        setAttemptsError(error instanceof Error ? error.message : 'Unable to load assessment history.');
       } finally {
         setIsLoadingAttempts(false);
       }
@@ -160,6 +162,17 @@ export const StudentJoinPage: React.FC = () => {
                 <div className="flex items-center justify-center py-4">
                   <Loader2 className="h-4 w-4 animate-spin text-navy-400" />
                 </div>
+              ) : !profile ? (
+                <p className="rounded-lg bg-navy-50 p-3 text-center text-xs text-navy-500 dark:bg-navy-900 dark:text-navy-400">
+                  Sign in with a student account to keep your assessment history linked to you. Guest attempts are not tied to a permanent account.
+                </p>
+              ) : attemptsError ? (
+                <div className="space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-center text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
+                  <p>Assessment history could not be loaded: {attemptsError}</p>
+                  <Button variant="outline" size="sm" onClick={() => void sessionService.getStudentAssessmentHistory().then(setStudentAttempts).catch((error: unknown) => setAttemptsError(error instanceof Error ? error.message : 'Unable to load assessment history.'))}>
+                    Retry
+                  </Button>
+                </div>
               ) : studentAttempts.length === 0 ? (
                 <div className="text-center py-4">
                   <p className="text-sm text-navy-500 dark:text-navy-400">
@@ -167,18 +180,39 @@ export const StudentJoinPage: React.FC = () => {
                   </p>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-48 overflow-y-auto">
+                <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
                   {studentAttempts.map((att) => (
                     <div
-                      key={att.id}
-                      className="flex items-center justify-between p-2.5 rounded-lg bg-navy-50 dark:bg-navy-900/50 text-xs"
+                      key={att.attempt_id}
+                      className="space-y-2 rounded-lg border border-navy-100 bg-navy-50 p-3 text-xs dark:border-navy-800 dark:bg-navy-900/50"
                     >
-                      <span className="font-mono text-navy-600 dark:text-navy-300">
-                        {att.id.slice(0, 8)}...
-                      </span>
-                      <span className="font-semibold text-navy-900 dark:text-white">
-                        {att.percentage !== null ? `${att.percentage}%` : att.status}
-                      </span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-navy-900 dark:text-white">{att.quiz_title}</p>
+                          <p className="mt-0.5 text-[10px] text-navy-500">
+                            {new Date(att.submitted_at || att.started_at).toLocaleString()}
+                            {att.room_code ? ` · Room ${att.room_code}` : ''}
+                            {att.attempt_number > 1 ? ` · Attempt ${att.attempt_number}` : ''}
+                          </p>
+                        </div>
+                        <Badge variant={att.status === 'submitted' || att.status === 'graded' ? 'success' : att.status === 'in_progress' ? 'warning' : 'outline'}>
+                          {att.status.replace('_', ' ')}
+                        </Badge>
+                      </div>
+                      {att.result_released ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-navy-200 pt-2 dark:border-navy-700">
+                          <span className="font-bold text-navy-800 dark:text-navy-200">
+                            {att.total_score} / {att.max_possible_score} points · {att.percentage}%
+                          </span>
+                          <span className="text-navy-500">
+                            {att.correct_count} correct · {att.incorrect_count} incorrect · {att.passed ? 'Passed' : 'Not passed'}
+                          </span>
+                        </div>
+                      ) : (
+                        <p className="border-t border-navy-200 pt-2 text-navy-500 dark:border-navy-700">
+                          {att.status === 'in_progress' ? 'Assessment in progress' : 'Score and review not released yet'}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>

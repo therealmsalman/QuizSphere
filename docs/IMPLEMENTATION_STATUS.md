@@ -279,6 +279,7 @@
 ---
 
 ## Current Blockers / Open Items
+- Fixed the student portal's Assessment History query: it had selected grade columns from `attempts` instead of the `results` table, then silently rendered an empty state on query failure. The portal now loads authenticated students' quiz titles, room/date, attempt status, and only released score details through a self-scoped RPC migration (`20261015000015_student_assessment_history.sql`); guest attempts are clearly identified as not account-linked.
 - Added a teacher quiz-history page covering active and archived quizzes plus all associated live sessions, participant counts, attempts, graded summaries, and links to full session analytics. Session scorecards and CSV exports now include every retake as a distinct attempt record.
 - Student end-of-exam scorecard now includes total marks, percentage, pass status, and released question-level correctness/earned marks/submitted responses. A participant-scoped, release-gated RPC migration (`20261015000014_released_attempt_question_review.sql`) supplies only the student's own review and excludes answer keys.
 - Quiz shuffle settings now reach the student join flow; question order is deterministic per session (including teacher-paced controls), and option order is deterministic per attempt. Migration `20261015000013_expose_shuffle_settings_on_join.sql` exposes only the two non-sensitive flags through the join RPC.

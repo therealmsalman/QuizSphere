@@ -9,6 +9,7 @@ import {
   SessionStatus,
   Question,
   ReleasedAttemptReview,
+  StudentAssessmentHistoryItem,
 } from '../types';
 import { quizService } from './quizService';
 import { deterministicShuffle } from '../lib/deterministicShuffle';
@@ -30,6 +31,43 @@ export interface StudentAnswerPayload {
 }
 
 export const sessionService = {
+  /** Loads the signed-in student's own attempt history and only released grades. */
+  async getStudentAssessmentHistory(): Promise<StudentAssessmentHistoryItem[]> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
+    }
+
+    const { data, error } = await supabase.rpc('get_student_assessment_history');
+    if (error) {
+      throw new Error(`Failed to load assessment history: ${error.message}`);
+    }
+
+    const records = Array.isArray(data) ? data as Array<Record<string, unknown>> : [];
+    return records.map((record) => ({
+      attempt_id: record.attempt_id as string,
+      quiz_id: record.quiz_id as string,
+      quiz_title: record.quiz_title as string,
+      room_code: (record.room_code as string | null) ?? undefined,
+      session_status: (record.session_status as StudentAssessmentHistoryItem['session_status']) ?? undefined,
+      attempt_number: Number(record.attempt_number) || 1,
+      status: record.status as StudentAssessmentHistoryItem['status'],
+      started_at: record.started_at as string,
+      submitted_at: (record.submitted_at as string | null) ?? undefined,
+      duration_seconds: record.duration_seconds === null || record.duration_seconds === undefined
+        ? undefined
+        : Number(record.duration_seconds),
+      result_released: Boolean(record.result_released),
+      total_score: record.total_score === null || record.total_score === undefined ? undefined : Number(record.total_score),
+      max_possible_score: record.max_possible_score === null || record.max_possible_score === undefined
+        ? undefined
+        : Number(record.max_possible_score),
+      percentage: record.percentage === null || record.percentage === undefined ? undefined : Number(record.percentage),
+      passed: typeof record.passed === 'boolean' ? record.passed : undefined,
+      correct_count: record.correct_count === null || record.correct_count === undefined ? undefined : Number(record.correct_count),
+      incorrect_count: record.incorrect_count === null || record.incorrect_count === undefined ? undefined : Number(record.incorrect_count),
+    }));
+  },
+
   /**
    * Creates a live session row in the database using the authoritative RPC.
    */

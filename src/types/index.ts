@@ -178,6 +178,26 @@ export interface Attempt {
   duration_seconds?: number;
 }
 
+export interface StudentAssessmentHistoryItem {
+  attempt_id: string;
+  quiz_id: string;
+  quiz_title: string;
+  room_code?: string;
+  session_status?: SessionStatus;
+  attempt_number: number;
+  status: AttemptStatus;
+  started_at: string;
+  submitted_at?: string;
+  duration_seconds?: number;
+  result_released: boolean;
+  total_score?: number;
+  max_possible_score?: number;
+  percentage?: number;
+  passed?: boolean;
+  correct_count?: number;
+  incorrect_count?: number;
+}
+
 export interface Answer {
   id: string;
   attempt_id: string;
