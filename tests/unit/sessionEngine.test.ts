@@ -23,6 +23,7 @@ describe('Live Session Engine & Orchestration', () => {
     const session = await sessionService.createLiveSession({
       teacherId: 'usr-teach-001',
       quizId: 'qz-001',
+      roomCode: 'CLASS1',
       mode: 'student_paced',
       durationMinutes: 30,
       requireWaitingRoom: false,
@@ -125,6 +126,7 @@ describe('Live Session Engine & Orchestration', () => {
       teacherId: 'usr-teach-001',
       quizId: 'qz-001',
       requireWaitingRoom: true,
+      roomCode: 'WAIT99',
     });
     await sessionService.updateSessionStatus(waitingSession.id, 'active');
 
@@ -142,6 +144,7 @@ describe('Live Session Engine & Orchestration', () => {
     const lockedSession = await sessionService.createLiveSession({
       teacherId: 'usr-teach-001',
       quizId: 'qz-001',
+      roomCode: 'LOCK99',
     });
     await sessionService.toggleRoomLock(lockedSession.id, true);
 
@@ -154,6 +157,7 @@ describe('Live Session Engine & Orchestration', () => {
     const tpSession = await sessionService.createLiveSession({
       teacherId: 'usr-teach-001',
       quizId: 'qz-001',
+      roomCode: 'TEACH1',
       mode: 'teacher_paced',
     });
     await sessionService.updateSessionStatus(tpSession.id, 'active');

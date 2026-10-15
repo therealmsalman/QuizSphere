@@ -31,6 +31,7 @@ describe('Complete Security Review & Penetration Defense Suite', () => {
       const liveSession = await sessionService.createLiveSession({
         quizId: DEMO_QUIZZES[0]!.id,
         teacherId: DEMO_USER_TEACHER.id,
+        roomCode: 'SEC001',
         mode: 'student_paced',
       });
 
@@ -57,6 +58,7 @@ describe('Complete Security Review & Penetration Defense Suite', () => {
       const liveSession = await sessionService.createLiveSession({
         quizId: DEMO_QUIZZES[0]!.id,
         teacherId: DEMO_USER_TEACHER.id,
+        roomCode: 'SEC002',
         mode: 'student_paced',
       });
       await sessionService.updateSessionStatus(liveSession.id, 'active');
@@ -87,6 +89,7 @@ describe('Complete Security Review & Penetration Defense Suite', () => {
       const liveSession = await sessionService.createLiveSession({
         quizId: DEMO_QUIZZES[0]!.id,
         teacherId: DEMO_USER_TEACHER.id,
+        roomCode: 'SEC003',
         mode: 'student_paced',
       });
       await sessionService.updateSessionStatus(liveSession.id, 'active');
@@ -116,6 +119,7 @@ describe('Complete Security Review & Penetration Defense Suite', () => {
       const liveSession = await sessionService.createLiveSession({
         quizId: DEMO_QUIZZES[0]!.id,
         teacherId: DEMO_USER_TEACHER.id,
+        roomCode: 'SEC004',
         mode: 'student_paced',
       });
       await sessionService.updateSessionStatus(liveSession.id, 'active');
@@ -142,6 +146,7 @@ describe('Complete Security Review & Penetration Defense Suite', () => {
       const liveSession = await sessionService.createLiveSession({
         quizId: DEMO_QUIZZES[0]!.id,
         teacherId: DEMO_USER_TEACHER.id,
+        roomCode: 'SEC005',
         mode: 'student_paced',
         durationMinutes: 1,
       });
@@ -163,6 +168,7 @@ describe('Complete Security Review & Penetration Defense Suite', () => {
       const liveSession = await sessionService.createLiveSession({
         quizId: DEMO_QUIZZES[0]!.id,
         teacherId: DEMO_USER_TEACHER.id,
+        roomCode: 'SEC006',
         mode: 'student_paced',
       });
 
@@ -181,6 +187,7 @@ describe('Complete Security Review & Penetration Defense Suite', () => {
       const liveSession = await sessionService.createLiveSession({
         quizId: DEMO_QUIZZES[0]!.id,
         teacherId: DEMO_USER_TEACHER.id,
+        roomCode: 'SEC007',
         mode: 'student_paced',
         requireWaitingRoom: true,
       });

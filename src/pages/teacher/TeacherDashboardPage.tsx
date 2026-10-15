@@ -19,7 +19,6 @@ import {
   ArchiveRestore,
   Globe,
   Lock,
-  RefreshCw,
   X,
   Check,
   Zap,
@@ -189,13 +188,18 @@ export const TeacherDashboardPage: React.FC = () => {
     }
     setLaunchMode('student_paced');
     setLaunchWaitingRoom(false);
-    setLaunchRoomCode(sessionService.generateRoomCode());
+    setLaunchRoomCode('');
     setShowLaunchModal(true);
   };
 
   const handleLaunchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!launchQuizId) return;
+    const roomCode = launchRoomCode.trim().toUpperCase();
+    if (!/^[A-Z0-9-]{4,10}$/.test(roomCode)) {
+      setStatusMessage('Choose a room code with 4–10 letters, numbers, or hyphens.');
+      return;
+    }
 
     setLaunchLoading(true);
     try {
@@ -693,7 +697,7 @@ export const TeacherDashboardPage: React.FC = () => {
                   Ready to test your classroom in real time?
                 </h4>
                 <p className="text-xs text-navy-500 max-w-xl">
-                  Launch a live room with a 6-character PIN code. Choose between student-paced, teacher-controlled or practice modes with instant scoring.
+                  Create a room code your students can use from the platform join page. Choose between student-paced, teacher-controlled or practice modes.
                 </p>
               </div>
               <Button
@@ -1131,25 +1135,22 @@ export const TeacherDashboardPage: React.FC = () => {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-300">
-                    Room Code PIN
+                    Create Room Code
                   </label>
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
-                      maxLength={8}
+                      required
+                      minLength={4}
+                      maxLength={10}
+                      pattern="[A-Za-z0-9-]{4,10}"
                       value={launchRoomCode}
                       onChange={(e) => setLaunchRoomCode(e.target.value.toUpperCase())}
+                      placeholder="E.G. BIO-101"
                       className="w-full px-3.5 py-2.5 font-mono font-bold tracking-wider uppercase rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-sm text-brand-600 dark:text-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
                     />
-                    <button
-                      type="button"
-                      onClick={() => setLaunchRoomCode(sessionService.generateRoomCode())}
-                      title="Generate New Code"
-                      className="p-2.5 rounded-xl border border-navy-200 dark:border-navy-700 hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-500"
-                    >
-                      <RefreshCw className="h-4 w-4" />
-                    </button>
                   </div>
+                  <span className="text-[10px] text-navy-400">Use 4–10 letters, numbers, or hyphens. Codes must be unique across the platform.</span>
                 </div>
               </div>
 

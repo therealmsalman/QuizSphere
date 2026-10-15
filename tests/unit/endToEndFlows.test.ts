@@ -109,6 +109,7 @@ describe('Stage 6: End-to-End Core Workflow Integration', () => {
     const liveSession = await sessionService.createLiveSession({
       quizId: savedQuiz.id,
       teacherId: DEMO_USER_TEACHER.id,
+      roomCode: 'E2E001',
       mode: 'student_paced',
       allowGuestJoin: true,
       requireWaitingRoom: false,

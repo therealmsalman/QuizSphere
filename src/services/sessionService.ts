@@ -29,18 +29,6 @@ export interface StudentAnswerPayload {
 
 export const sessionService = {
   /**
-   * Generates a human-friendly 6-character room PIN code (excluding ambiguous letters).
-   */
-  generateRoomCode(): string {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let result = '';
-    for (let i = 0; i < 6; i++) {
-      result += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return result;
-  },
-
-  /**
    * Creates a live session row in the database using the authoritative RPC.
    */
   async createLiveSession(params: {
@@ -52,15 +40,16 @@ export const sessionService = {
     durationMinutes?: number;
     requireWaitingRoom?: boolean;
     allowGuestJoin?: boolean;
-    roomCode?: string;
+    roomCode: string;
   }): Promise<LiveSession> {
     if (!isSupabaseConfigured) {
       throw new Error('Supabase client is not configured.');
     }
 
-    const code = params.roomCode
-      ? params.roomCode.toUpperCase().trim()
-      : this.generateRoomCode();
+    const code = params.roomCode.trim().toUpperCase();
+    if (!/^[A-Z0-9-]{4,10}$/.test(code)) {
+      throw new Error('Room code must contain 4–10 letters, numbers, or hyphens.');
+    }
     const duration = params.durationMinutes !== undefined ? params.durationMinutes : undefined;
     const expiresAt = duration !== undefined
       ? new Date(Date.now() + duration * 60 * 1000).toISOString()
