@@ -83,7 +83,7 @@ VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
 ### Install QuizSphere
 QuizSphere is an installable Progressive Web App. On Android, open the deployed site over HTTPS in Chrome and tap **Install** in the navigation bar when it appears, or use Chrome’s **⋮ → Install app / Add to Home screen** menu. The browser controls when the in-page install action becomes available. The app adapts to phone and tablet widths and respects mobile safe areas. On iOS, use **Share → Add to Home Screen**. The app shell and previously loaded static assets can reopen offline; authentication, live rooms, and Supabase-backed data still require a network connection.
 
-The PWA manifest, QuizSphere logo, Android launcher icons, and service worker are served from `public/`. Production hosting must serve `sw.js` and `manifest.webmanifest` from the app root and route application navigation requests to `index.html`.
+The PWA manifest, QuizSphere logo, Android launcher icons, and service worker are served from `public/`. Production hosting must serve `sw.js` and `manifest.webmanifest` from the app root and route application navigation requests to `index.html`. The included `vercel.json` configures this fallback for Vercel, so refreshing or directly opening React Router URLs serves the app instead of the host's 404 page.
 
 ### 3. Run the Development Server
 ```bash
