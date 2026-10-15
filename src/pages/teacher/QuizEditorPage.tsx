@@ -79,6 +79,7 @@ export const QuizEditorPage: React.FC = () => {
 
   // Autosave and Loading State
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const hasInitialized = useRef(false);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -128,28 +129,10 @@ export const QuizEditorPage: React.FC = () => {
           }
         }
       } else {
-        // Default initial question for a new quiz
-        const initialQ: Question = {
-          id: crypto.randomUUID(),
-          quiz_id: quizId,
-          order_index: 0,
-          type: 'single_choice',
-          prompt: 'Which organelle is considered the powerhouse of the cell?',
-          explanation: 'Mitochondria generate most of the chemical energy needed to power the cell.',
-          marks: 2.0,
-          negative_marks: 0.0,
-          allow_partial_credit: false,
-          options: [
-            { id: crypto.randomUUID(), order_index: 0, option_text: 'Nucleus', is_correct: false },
-            { id: crypto.randomUUID(), order_index: 1, option_text: 'Mitochondrion', is_correct: true },
-            { id: crypto.randomUUID(), order_index: 2, option_text: 'Ribosome', is_correct: false },
-            { id: crypto.randomUUID(), order_index: 3, option_text: 'Endoplasmic Reticulum', is_correct: false },
-          ],
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        };
-        setQuestions([initialQ]);
-        setActiveQuestionId(initialQ.id);
+        // Begin with a clean draft. A pre-saved demo question conflicts with
+        // order 0 when JSON import replaces the draft with its own Q1.
+        setQuestions([]);
+        setActiveQuestionId('');
       }
       setIsLoading(false);
       hasInitialized.current = true;
@@ -165,6 +148,7 @@ export const QuizEditorPage: React.FC = () => {
     async (publishStatus?: boolean) => {
       const saveOperation = saveQueueRef.current.catch(() => undefined).then(async () => {
         setSaveStatus('saving');
+        setSaveError(null);
         try {
         // Reserve one persistent ID before awaiting network work so overlapping autosaves
         // cannot each create a separate quiz from the same temporary editor ID.
@@ -219,10 +203,12 @@ export const QuizEditorPage: React.FC = () => {
           }
         }
           setSaveStatus('saved');
+          setSaveError(null);
           return saved;
         } catch (err) {
           console.error('Failed to save quiz:', err);
           setSaveStatus('unsaved');
+          setSaveError(err instanceof Error ? err.message : 'Unknown save error.');
           return undefined;
         }
       });
@@ -524,7 +510,7 @@ export const QuizEditorPage: React.FC = () => {
                 )}
                 {saveStatus === 'unsaved' && (
                   <span className="text-amber-600 dark:text-amber-400 font-medium">
-                    Unsaved edits
+                    Unsaved edits{saveError ? ` — ${saveError}` : ''}
                   </span>
                 )}
                 <span>•</span>
@@ -563,8 +549,8 @@ export const QuizEditorPage: React.FC = () => {
               size="sm"
               leftIcon={<Save className="h-4 w-4" />}
               onClick={async () => {
-                await performSave(true);
-                navigate('/quizzes');
+                const saved = await performSave(true);
+                if (saved) navigate('/quizzes');
               }}
             >
               Save &amp; Publish

@@ -4,6 +4,7 @@
 
 ## Latest Fix
 - Serialized quiz editor autosaves so overlapping database writes cannot race an imported multi-question bank with an older partial draft.
+- New quiz drafts now start empty instead of pre-saving a sample question that conflicts with imported question order; save failures display the database error to make recovery clear.
 - Rebuilt saved grading keys from current correct options to prevent stale option IDs after JSON import from marking correct answers wrong; persisted text/numeric rubric data; imports now reject objective questions without explicit correct options; clarified failed-score labels so they no longer imply teacher review is required.
 - Verification: `npm run build` passes (`tsc -b && vite build`).
 - Existing quizzes whose stored grading keys were already stale may need their correct choices reselected and saved once; existing live sessions should be relaunched after saving.
