@@ -2,18 +2,16 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import { User, Session } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { UserProfile, UserRole } from '../types';
-import {
-  DEMO_USER_TEACHER,
-  DEMO_USER_STUDENT,
-  DEMO_USER_ADMIN,
-} from '../lib/mockData';
 
 export interface SignUpData {
   email: string;
   password: string;
   fullName: string;
-  role: 'teacher' | 'student';
+  role: 'student' | 'teacher' | 'admin';
   institution?: string;
+  studentIdNumber?: string;
+  setupKey?: string;
+  invitationToken?: string;
 }
 
 export interface AuthContextType {
@@ -30,52 +28,17 @@ export interface AuthContextType {
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
   updatePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
-  switchDemoRole: (role: UserRole) => void;
+  refreshProfile: () => Promise<void>;
   clearError: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const LOCAL_STORAGE_MOCK_USER_KEY = 'quizsphere-mock-user-role';
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [profile, setProfile] = useState<UserProfile | null>(() => {
-    if (!isSupabaseConfigured && typeof window !== 'undefined') {
-      const savedMockRole =
-        (localStorage.getItem(LOCAL_STORAGE_MOCK_USER_KEY) as UserRole) || 'teacher';
-      return savedMockRole === 'admin'
-        ? DEMO_USER_ADMIN
-        : savedMockRole === 'student'
-        ? DEMO_USER_STUDENT
-        : DEMO_USER_TEACHER;
-    }
-    return null;
-  });
-
-  const [user, setUser] = useState<User | null>(() => {
-    if (!isSupabaseConfigured && typeof window !== 'undefined') {
-      const savedMockRole =
-        (localStorage.getItem(LOCAL_STORAGE_MOCK_USER_KEY) as UserRole) || 'teacher';
-      const mockProfile =
-        savedMockRole === 'admin'
-          ? DEMO_USER_ADMIN
-          : savedMockRole === 'student'
-          ? DEMO_USER_STUDENT
-          : DEMO_USER_TEACHER;
-      return {
-        id: mockProfile.id,
-        email: mockProfile.email,
-        app_metadata: { role: mockProfile.role },
-        user_metadata: { full_name: mockProfile.full_name },
-        aud: 'authenticated',
-        created_at: mockProfile.created_at,
-      } as User;
-    }
-    return null;
-  });
-
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(() => isSupabaseConfigured);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   const clearError = () => setError(null);
@@ -103,11 +66,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  const refreshProfile = useCallback(async () => {
+    if (user?.id) {
+      await fetchProfile(user.id);
+    }
+  }, [user?.id, fetchProfile]);
+
   // Initial Session Restoration & Real-time Auth Listener
   useEffect(() => {
     let mounted = true;
 
     if (!isSupabaseConfigured) {
+      setIsLoading(false);
       return;
     }
 
@@ -151,45 +121,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [fetchProfile]);
 
-  // Sign Up
+  // Sign Up with 3 roles: student, teacher, or admin (with secure token verification)
   const signUp = async (data: SignUpData) => {
     setIsLoading(true);
     setError(null);
 
     if (!isSupabaseConfigured) {
-      // Offline mock registration
-      const newMockProfile: UserProfile = {
-        id: `mock-${Date.now()}`,
-        email: data.email,
-        full_name: data.fullName,
-        role: data.role,
-        school_or_institution: data.institution,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-      setProfile(newMockProfile);
-      setUser({
-        id: newMockProfile.id,
-        email: newMockProfile.email,
-        app_metadata: { role: newMockProfile.role },
-        user_metadata: { full_name: newMockProfile.full_name },
-        aud: 'authenticated',
-        created_at: newMockProfile.created_at,
-      } as User);
-      localStorage.setItem(LOCAL_STORAGE_MOCK_USER_KEY, data.role);
+      const errMsg = 'Supabase client is not configured. Please verify environment credentials.';
+      setError(errMsg);
       setIsLoading(false);
-      return { success: true };
+      return { success: false, error: errMsg };
+    }
+
+    // Role-specific verification for administrators
+    if (data.role === 'admin') {
+      const hasSetupKey = Boolean(data.setupKey?.trim());
+      const hasInvitation = Boolean(data.invitationToken?.trim());
+
+      if (!hasSetupKey && !hasInvitation) {
+        const adminErr =
+          'Administrator registration requires either a valid initial setup key or an invitation token.';
+        setError(adminErr);
+        setIsLoading(false);
+        return { success: false, error: adminErr };
+      }
     }
 
     try {
+      // 1. Create base auth account in Supabase
       const { data: authData, error: signUpErr } = await supabase.auth.signUp({
-        email: data.email,
+        email: data.email.trim(),
         password: data.password,
         options: {
           data: {
-            full_name: data.fullName,
-            role: data.role, // Safe: database trigger prevents admin escalation
-            school_or_institution: data.institution,
+            full_name: data.fullName.trim(),
+            role: data.role === 'admin' ? 'student' : data.role, // Safe: database trigger rejects admin self-assignment
+            school_or_institution: data.institution?.trim() || null,
+            student_id_number: data.studentIdNumber?.trim() || null,
           },
         },
       });
@@ -200,11 +168,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { success: false, error: signUpErr.message };
       }
 
-      if (authData.user) {
-        setUser(authData.user);
-        await fetchProfile(authData.user.id);
+      const createdUser = authData.user;
+      if (!createdUser) {
+        setIsLoading(false);
+        return { success: true };
       }
 
+      setUser(createdUser);
+
+      // 2. If registering as administrator, execute server-side verification RPC
+      if (data.role === 'admin') {
+        if (data.setupKey?.trim()) {
+          const { error: setupErr } = await (supabase.rpc as any)('setup_first_admin', {
+            p_setup_key: data.setupKey.trim(),
+          });
+
+          if (setupErr) {
+            setError(`Administrator Setup Failed: ${setupErr.message}`);
+            setIsLoading(false);
+            return {
+              success: false,
+              error: `Administrator Setup Failed: ${setupErr.message}`,
+            };
+          }
+        } else if (data.invitationToken?.trim()) {
+          const { error: claimErr } = await (supabase.rpc as any)('claim_admin_invitation', {
+            p_token: data.invitationToken.trim(),
+          });
+
+          if (claimErr) {
+            setError(`Invitation Claim Failed: ${claimErr.message}`);
+            setIsLoading(false);
+            return {
+              success: false,
+              error: `Invitation Claim Failed: ${claimErr.message}`,
+            };
+          }
+        }
+      }
+
+      await fetchProfile(createdUser.id);
       setIsLoading(false);
       return { success: true };
     } catch (err: unknown) {
@@ -221,35 +224,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setError(null);
 
     if (!isSupabaseConfigured) {
-      // Offline mock sign-in based on email pattern
-      let targetRole: UserRole = 'teacher';
-      if (email.includes('student')) targetRole = 'student';
-      if (email.includes('admin')) targetRole = 'admin';
-
-      const mock =
-        targetRole === 'admin'
-          ? DEMO_USER_ADMIN
-          : targetRole === 'student'
-          ? DEMO_USER_STUDENT
-          : DEMO_USER_TEACHER;
-
-      setProfile(mock);
-      setUser({
-        id: mock.id,
-        email: mock.email,
-        app_metadata: { role: mock.role },
-        user_metadata: { full_name: mock.full_name },
-        aud: 'authenticated',
-        created_at: mock.created_at,
-      } as User);
-      localStorage.setItem(LOCAL_STORAGE_MOCK_USER_KEY, targetRole);
+      const errMsg = 'Supabase client is not configured.';
+      setError(errMsg);
       setIsLoading(false);
-      return { success: true };
+      return { success: false, error: errMsg };
     }
 
     try {
       const { data, error: signInErr } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim(),
         password,
       });
 
@@ -279,12 +262,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = async () => {
     setIsLoading(true);
     if (isSupabaseConfigured) {
-      await supabase.auth.signOut();
+      try {
+        await supabase.auth.signOut();
+      } catch (err) {
+        console.warn('Sign out error:', err);
+      }
     }
     setUser(null);
     setProfile(null);
     setSession(null);
-    localStorage.removeItem(LOCAL_STORAGE_MOCK_USER_KEY);
     setIsLoading(false);
   };
 
@@ -292,10 +278,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const resetPassword = async (email: string) => {
     setError(null);
     if (!isSupabaseConfigured) {
-      return { success: true };
+      return { success: false, error: 'Supabase client is not configured.' };
     }
     try {
-      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email, {
+      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: `${window.location.origin}/reset-password`,
       });
       if (resetErr) {
@@ -310,11 +296,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Update Password (Used upon visiting reset password link)
+  // Update Password
   const updatePassword = async (newPassword: string) => {
     setError(null);
     if (!isSupabaseConfigured) {
-      return { success: true };
+      return { success: false, error: 'Supabase client is not configured.' };
     }
     try {
       const { error: updateErr } = await supabase.auth.updateUser({
@@ -330,27 +316,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setError(message);
       return { success: false, error: message };
     }
-  };
-
-  // Switch demo persona (useful in dev/mock mode)
-  const switchDemoRole = (targetRole: UserRole) => {
-    const mock =
-      targetRole === 'admin'
-        ? DEMO_USER_ADMIN
-        : targetRole === 'student'
-        ? DEMO_USER_STUDENT
-        : DEMO_USER_TEACHER;
-
-    setProfile(mock);
-    setUser({
-      id: mock.id,
-      email: mock.email,
-      app_metadata: { role: mock.role },
-      user_metadata: { full_name: mock.full_name },
-      aud: 'authenticated',
-      created_at: mock.created_at,
-    } as User);
-    localStorage.setItem(LOCAL_STORAGE_MOCK_USER_KEY, targetRole);
   };
 
   const currentRole: UserRole = profile?.role ?? 'student';
@@ -371,7 +336,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signOut,
         resetPassword,
         updatePassword,
-        switchDemoRole,
+        refreshProfile,
         clearError,
       }}
     >

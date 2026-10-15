@@ -7,6 +7,7 @@ export interface UserProfile {
   avatar_url?: string;
   role: UserRole;
   school_or_institution?: string;
+  student_id_number?: string;
   is_suspended?: boolean;
   created_at: string;
   updated_at: string;
@@ -220,8 +221,10 @@ export interface Result {
 
 export interface ScoreDistributionBucket {
   label: string;
+  range?: string;
   count: number;
   percentage?: number;
+  percentage_of_class?: number;
 }
 
 export interface QuestionAccuracyMetric {
@@ -230,15 +233,16 @@ export interface QuestionAccuracyMetric {
   prompt: string;
   type: QuestionType;
   marks: number;
-  total_answers: number;
-  correct_count: number;
-  partial_count: number;
-  incorrect_count: number;
-  unanswered_count: number;
+  total_answers?: number;
+  correct_count?: number;
+  partial_count?: number;
+  incorrect_count?: number;
+  unanswered_count?: number;
   average_score: number;
   accuracy_percentage: number;
-  is_frequently_missed: boolean;
+  is_frequently_missed?: boolean;
   topic?: string;
+  times_answered?: number;
 }
 
 export interface TopicPerformanceMetric {
@@ -268,8 +272,8 @@ export interface StudentMatrixRow {
   participant_id: string;
   student_name: string;
   student_id?: string;
-  attempt_id: string;
-  status: AttemptStatus;
+  attempt_id?: string;
+  status: AttemptStatus | 'joined';
   total_score: number;
   max_possible_score: number;
   percentage: number;
@@ -373,5 +377,17 @@ export interface StorageUploadResult {
   publicUrl: string;
   sizeBytes: number;
   mimeType: string;
+}
+
+export interface AdminInvitation {
+  id: string;
+  token: string;
+  invited_email: string;
+  invited_by?: string | null;
+  is_claimed: boolean;
+  claimed_by?: string | null;
+  claimed_at?: string | null;
+  expires_at: string;
+  created_at: string;
 }
 

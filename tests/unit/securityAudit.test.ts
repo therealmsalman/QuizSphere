@@ -2,23 +2,28 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { sessionService } from '../../src/services/sessionService';
 import { quizService } from '../../src/services/quizService';
 import { questionBankService } from '../../src/services/questionBankService';
-import { DEMO_QUIZZES, DEMO_USER_TEACHER, DEMO_USER_STUDENT } from '../../src/lib/mockData';
+import { TEST_QUIZZES as DEMO_QUIZZES, TEST_USER_TEACHER as DEMO_USER_TEACHER, TEST_USER_STUDENT as DEMO_USER_STUDENT } from '../fixtures/testData';
+import { resetTestDb, mockSupabase } from '../helpers/mockDb';
 import { Quiz } from '../../src/types';
 
-vi.mock('../../src/lib/supabase', () => ({
-  isSupabaseConfigured: false,
-  supabase: {},
-  getSupabaseConfigStatus: () => ({
-    isConfigured: false,
-    projectUrl: null,
-    hasPublishableKey: false,
-    missingVariables: [],
-  }),
-}));
+vi.mock('../../src/lib/supabase', async () => {
+  const { mockSupabase } = await import('../helpers/mockDb');
+  return {
+    isSupabaseConfigured: true,
+    supabase: mockSupabase,
+    missingConfigVars: [],
+    getSupabaseConfigStatus: () => ({
+      isConfigured: true,
+      projectUrl: 'https://test.supabase.co',
+      hasPublishableKey: true,
+      missingVariables: [],
+    }),
+  };
+});
 
 describe('Complete Security Review & Penetration Defense Suite', () => {
   beforeEach(() => {
-    sessionService.resetMemoryStore();
+    resetTestDb();
   });
 
   describe('1. Student Answer Key Shielding', () => {
@@ -141,8 +146,11 @@ describe('Complete Security Review & Penetration Defense Suite', () => {
         durationMinutes: 1,
       });
 
-      // Set session expiration into the past
-      liveSession.expires_at = new Date(Date.now() - 60000).toISOString();
+      // Set session expiration into the past in database
+      await mockSupabase
+        .from('live_sessions')
+        .update({ expires_at: new Date(Date.now() - 60000).toISOString() })
+        .eq('id', liveSession.id);
       await sessionService.updateSessionStatus(liveSession.id, 'active');
 
       // Joining expired room must fail

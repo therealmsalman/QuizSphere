@@ -20,7 +20,7 @@ import { Button } from '../../components/common/Button';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { analyticsService } from '../../services/analyticsService';
-import { DEMO_QUIZZES } from '../../lib/mockData';
+import { quizService } from '../../services/quizService';
 import { useAuth } from '../../context/AuthContext';
 import {
   SessionAnalytics,
@@ -38,7 +38,7 @@ export const ResultsPage: React.FC = () => {
     isTeacherUser ? 'teacher' : 'student'
   );
   const [analytics, setAnalytics] = useState<SessionAnalytics | null>(null);
-  const [quiz, setQuiz] = useState<Quiz>(DEMO_QUIZZES[0]!);
+  const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Teacher Matrix View States
@@ -61,17 +61,23 @@ export const ResultsPage: React.FC = () => {
   const [isSavingScore, setIsSavingScore] = useState(false);
 
   const loadData = useCallback(async () => {
+    if (!sessionId || sessionId === 'demo-session') {
+      setLoading(false);
+      setAnalytics(null);
+      return;
+    }
     setLoading(true);
     try {
-      const targetId = sessionId && sessionId !== 'demo-session' ? sessionId : 'sess-demo-001';
-      const data = await analyticsService.getSessionAnalytics(targetId);
+      const data = await analyticsService.getSessionAnalytics(sessionId);
       setAnalytics(data);
 
-      const foundQuiz =
-        DEMO_QUIZZES.find((q) => q.id === data.quiz_id) || DEMO_QUIZZES[0]!;
-      setQuiz(foundQuiz);
+      const foundQuiz = await quizService.getQuizById(data.quiz_id);
+      if (foundQuiz) {
+        setQuiz(foundQuiz);
+      }
     } catch (err) {
-      console.error('Failed to load session analytics:', err);
+      console.warn('Failed to load session analytics:', err);
+      setAnalytics(null);
     } finally {
       setLoading(false);
     }
@@ -87,7 +93,7 @@ export const ResultsPage: React.FC = () => {
   };
 
   const handleExportCsv = () => {
-    if (!analytics) return;
+    if (!analytics || !quiz) return;
     const csvContent = analyticsService.exportResultsToCsv(analytics, quiz);
     const filename = `QuizSphere-Results-${analytics.room_code}-${new Date()
       .toISOString()
@@ -140,13 +146,43 @@ export const ResultsPage: React.FC = () => {
     }
   };
 
-  if (loading || !analytics) {
+  if (loading) {
     return (
       <div className="min-h-screen bg-navy-50/50 dark:bg-navy-950 flex flex-col items-center justify-center p-6 text-center">
         <RefreshCw className="h-8 w-8 text-brand-600 animate-spin mb-3" />
         <p className="text-sm font-semibold text-navy-700 dark:text-navy-300">
           Calculating classroom telemetry and matrix...
         </p>
+      </div>
+    );
+  }
+
+  if (!analytics || !quiz) {
+    return (
+      <div className="min-h-screen bg-navy-50/50 dark:bg-navy-950 flex flex-col items-center justify-center p-6 text-center">
+        <div className="max-w-md w-full p-8 rounded-2xl bg-white dark:bg-navy-900 border border-navy-200 dark:border-navy-800 shadow-xl space-y-4">
+          <div className="h-12 w-12 rounded-2xl bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center mx-auto">
+            <BarChart3 className="h-6 w-6" />
+          </div>
+          <h2 className="text-xl font-bold text-navy-900 dark:text-white">
+            No results available yet.
+          </h2>
+          <p className="text-sm text-navy-500 dark:text-navy-400">
+            There are no evaluation marks or assessment submissions recorded for this session.
+          </p>
+          <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+            <Link to="/dashboard">
+              <Button variant="primary" size="md">
+                Go to Dashboard
+              </Button>
+            </Link>
+            <Link to="/join">
+              <Button variant="outline" size="md">
+                Join a Room
+              </Button>
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }

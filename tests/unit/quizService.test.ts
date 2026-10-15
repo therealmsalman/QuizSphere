@@ -1,14 +1,24 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { quizService } from '../../src/services/quizService';
 import { questionBankService } from '../../src/services/questionBankService';
 import { Question } from '../../src/types';
 
-vi.mock('../../src/lib/supabase', () => ({
-  isSupabaseConfigured: false,
-  supabase: {},
-}));
+import { resetTestDb } from '../helpers/mockDb';
+
+vi.mock('../../src/lib/supabase', async () => {
+  const { mockSupabase } = await import('../helpers/mockDb');
+  return {
+    isSupabaseConfigured: true,
+    supabase: mockSupabase,
+    missingConfigVars: [],
+    getSupabaseConfigStatus: () => ({ isConfigured: true, projectUrl: 'https://test.supabase.co', hasPublishableKey: true, missingVariables: [] }),
+  };
+});
 
 describe('Quiz Service & Question Bank Service', () => {
+  beforeEach(() => {
+    resetTestDb();
+  });
   describe('quizService', () => {
     it('retrieves quizzes for teacher excluding archived ones by default', async () => {
       const quizzes = await quizService.getQuizzesByTeacher('usr-teach-001', { includeArchived: false });

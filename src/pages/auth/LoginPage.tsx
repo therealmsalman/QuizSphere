@@ -1,42 +1,60 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Sparkles, Mail, Lock, LogIn, Info } from 'lucide-react';
+import { Sparkles, Mail, Lock, LogIn, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { Card, CardContent } from '../../components/common/Card';
-import { isSupabaseConfigured } from '../../lib/supabase';
+import { supabase } from '../../lib/supabase';
 
 export const LoginPage: React.FC = () => {
-  const [email, setEmail] = useState('teacher@quizsphere.edu');
-  const [password, setPassword] = useState('teacher-secret-123');
-  const { signIn, error, isLoading, clearError, switchDemoRole } = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const { signIn, error, isLoading, clearError } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const fromLocation = (location.state as { from?: { pathname: string } })?.from?.pathname || '/dashboard';
+  const fromLocation = (location.state as { from?: { pathname: string } })?.from?.pathname;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearError();
+
+    if (!email.trim() || !password) {
+      return;
+    }
+
     const result = await signIn(email.trim(), password);
     if (result.success) {
-      navigate(fromLocation, { replace: true });
-    }
-  };
+      // Determine destination based on user profile role
+      if (fromLocation && fromLocation !== '/login' && fromLocation !== '/register') {
+        navigate(fromLocation, { replace: true });
+        return;
+      }
 
-  const handleQuickFill = (role: 'teacher' | 'student' | 'admin') => {
-    clearError();
-    switchDemoRole(role);
-    if (role === 'teacher') {
-      setEmail('teacher@quizsphere.edu');
-      setPassword('teacher-secret-123');
-    } else if (role === 'student') {
-      setEmail('alex.rivera@student.edu');
-      setPassword('student-secret-123');
-    } else {
-      setEmail('admin@quizsphere.edu');
-      setPassword('admin-secret-123');
+      // Look up current profile to route to the appropriate dashboard
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .single();
+
+          if (profile?.role === 'admin') {
+            navigate('/admin', { replace: true });
+          } else if (profile?.role === 'teacher') {
+            navigate('/dashboard', { replace: true });
+          } else {
+            navigate('/join', { replace: true });
+          }
+          return;
+        }
+      } catch {
+        // Fallback default
+      }
+      navigate('/dashboard', { replace: true });
     }
   };
 
@@ -60,25 +78,13 @@ export const LoginPage: React.FC = () => {
           </p>
         </div>
 
-        {!isSupabaseConfigured && (
-          <div className="p-3.5 rounded-xl border border-brand-200 dark:border-brand-900/60 bg-brand-50/70 dark:bg-brand-950/40 text-brand-900 dark:text-brand-200 text-xs flex items-start gap-2.5">
-            <Info className="h-4 w-4 text-brand-600 dark:text-brand-400 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold">Local Demonstration Mode</p>
-              <p className="text-brand-700 dark:text-brand-300 mt-0.5">
-                Supabase credentials not yet configured. Use quick-fill buttons below to preview
-                authenticated roles.
-              </p>
-            </div>
-          </div>
-        )}
-
         <Card>
           <CardContent className="pt-6">
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
-                <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
-                  {error}
+                <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 flex items-start gap-2.5">
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <div>{error}</div>
                 </div>
               )}
 
@@ -130,36 +136,6 @@ export const LoginPage: React.FC = () => {
                 Sign In to Account
               </Button>
             </form>
-
-            {/* Quick Demonstration Selectors */}
-            <div className="mt-6 pt-6 border-t border-navy-100 dark:border-navy-800 text-center">
-              <p className="text-xs text-navy-500 dark:text-navy-400 mb-2 font-medium">
-                Demo Quick Fill:
-              </p>
-              <div className="flex items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleQuickFill('teacher')}
-                  className="px-2.5 py-1 text-xs rounded-md bg-navy-100 dark:bg-navy-800 text-navy-700 dark:text-navy-300 hover:bg-brand-50 hover:text-brand-700 transition-colors"
-                >
-                  Teacher
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleQuickFill('student')}
-                  className="px-2.5 py-1 text-xs rounded-md bg-navy-100 dark:bg-navy-800 text-navy-700 dark:text-navy-300 hover:bg-brand-50 hover:text-brand-700 transition-colors"
-                >
-                  Student
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleQuickFill('admin')}
-                  className="px-2.5 py-1 text-xs rounded-md bg-navy-100 dark:bg-navy-800 text-navy-700 dark:text-navy-300 hover:bg-brand-50 hover:text-brand-700 transition-colors"
-                >
-                  Admin
-                </button>
-              </div>
-            </div>
           </CardContent>
         </Card>
 

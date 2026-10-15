@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 import { RequireRole } from './routes/RequireRole';
@@ -109,7 +109,7 @@ export const App: React.FC = () => {
 
             {/* Results & Scorecards */}
             <Route path="/results/:sessionId" element={<ResultsPage />} />
-            <Route path="/results" element={<Navigate to="/results/demo-session" replace />} />
+            <Route path="/results" element={<ResultsPage />} />
 
             {/* Protected Administrator Views */}
             <Route

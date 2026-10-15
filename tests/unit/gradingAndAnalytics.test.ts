@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   gradeQuestion,
   calculateQuizResult,
@@ -7,14 +7,23 @@ import {
 import { analyticsService } from '../../src/services/analyticsService';
 import { sessionService } from '../../src/services/sessionService';
 import { Question, Quiz } from '../../src/types';
-import { DEMO_QUIZZES } from '../../src/lib/mockData';
+import { TEST_QUIZZES as DEMO_QUIZZES } from '../fixtures/testData';
+import { resetTestDb } from '../helpers/mockDb';
 
-vi.mock('../../src/lib/supabase', () => ({
-  isSupabaseConfigured: false,
-  supabase: {},
-}));
+vi.mock('../../src/lib/supabase', async () => {
+  const { mockSupabase } = await import('../helpers/mockDb');
+  return {
+    isSupabaseConfigured: true,
+    supabase: mockSupabase,
+    missingConfigVars: [],
+    getSupabaseConfigStatus: () => ({ isConfigured: true, projectUrl: 'https://test.supabase.co', hasPublishableKey: true, missingVariables: [] }),
+  };
+});
 
 describe('Stage 5: Grading Engine, Analytics & Manual Overrides', () => {
+  beforeEach(() => {
+    resetTestDb();
+  });
   describe('1. Accepted Text Answers & Synonyms', () => {
     const textQuestion: Question = {
       id: 'q-text-1',

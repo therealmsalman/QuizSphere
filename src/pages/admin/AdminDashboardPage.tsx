@@ -344,7 +344,7 @@ export const AdminDashboardPage: React.FC = () => {
               <div>
                 <p className="text-xs font-semibold text-navy-500 uppercase">Backend Storage</p>
                 <h4 className="text-sm font-bold text-navy-900 dark:text-white mt-1">
-                  {isSupabaseConfigured ? 'Connected (Supabase)' : 'Local Mock Mode'}
+                  {isSupabaseConfigured ? 'Connected (Supabase)' : 'Offline / Standby'}
                 </h4>
                 <p className="text-[11px] text-teal-600 dark:text-teal-400 mt-0.5">
                   Bucket: quiz-assets (5 MB)
@@ -485,7 +485,7 @@ export const AdminDashboardPage: React.FC = () => {
                     {activeRooms.length === 0 && (
                       <tr>
                         <td colSpan={6} className="py-8 text-center text-navy-400">
-                          No active sessions running on the platform.
+                          No active sessions.
                         </td>
                       </tr>
                     )}
@@ -623,7 +623,7 @@ export const AdminDashboardPage: React.FC = () => {
                     {userList.length === 0 && (
                       <tr>
                         <td colSpan={6} className="py-8 text-center text-navy-400">
-                          No users found matching current filters.
+                          No registered users or activity to display.
                         </td>
                       </tr>
                     )}

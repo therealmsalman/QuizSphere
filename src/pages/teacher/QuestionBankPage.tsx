@@ -21,7 +21,7 @@ import { useAuth } from '../../context/AuthContext';
 
 export const QuestionBankPage: React.FC = () => {
   const { profile } = useAuth();
-  const teacherId = profile?.id || 'usr-teach-001';
+  const teacherId = profile?.id || '';
 
   const [banks, setBanks] = useState<QuestionBank[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -198,7 +198,7 @@ export const QuestionBankPage: React.FC = () => {
           {filteredBanks.length === 0 ? (
             <div className="md:col-span-2 text-center py-16 border-2 border-dashed border-navy-200 dark:border-navy-800 rounded-2xl text-navy-500">
               <Database className="h-10 w-10 mx-auto text-navy-400 mb-2" />
-              <p className="font-semibold text-navy-800 dark:text-navy-200">No question banks match criteria</p>
+              <p className="font-semibold text-navy-800 dark:text-navy-200">No questions available yet.</p>
               <p className="text-xs text-navy-400 mt-1">Create a new item bank to start curating reusable questions.</p>
             </div>
           ) : (
@@ -425,7 +425,7 @@ export const QuestionBankPage: React.FC = () => {
             {activeBankQuestions.length === 0 ? (
               <div className="text-center py-10 text-navy-400">
                 <AlertCircle className="h-8 w-8 mx-auto text-navy-300 mb-1" />
-                <p className="text-xs">No questions saved in this bank yet.</p>
+                <p className="text-xs">No questions available yet.</p>
               </div>
             ) : (
               activeBankQuestions.map((q, idx) => (

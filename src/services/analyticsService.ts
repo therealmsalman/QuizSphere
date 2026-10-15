@@ -10,25 +10,25 @@ import {
   StudentMatrixAnswerCell,
 } from '../types';
 import { sessionService } from './sessionService';
-import { DEMO_QUIZZES } from '../lib/mockData';
+import { quizService } from './quizService';
 
 export const analyticsService = {
   /**
    * Computes or fetches comprehensive session analytics and live response matrix.
    */
   async getSessionAnalytics(sessionId: string): Promise<SessionAnalytics> {
-    // 1. Fetch core session metadata
-    let session = await sessionService.getSessionById(sessionId);
+    // 1. Fetch core session metadata from database
+    const session = await sessionService.getSessionById(sessionId);
     if (!session) {
-      // If demo session requested or not found, fallback to default demo
-      const store = sessionService.getMemoryStore();
-      session = store.sessions.get('sess-demo-001') || Array.from(store.sessions.values())[0]!;
+      throw new Error(`Assessment session "${sessionId}" does not exist.`);
     }
 
-    const quiz =
-      DEMO_QUIZZES.find((q) => q.id === session!.quiz_id) || DEMO_QUIZZES[0]!;
+    const quiz = await quizService.getQuizById(session.quiz_id);
+    if (!quiz) {
+      throw new Error(`Assessment quiz for session "${sessionId}" could not be found.`);
+    }
 
-    // 2. Fetch participants, attempts, answers, and results
+    // 2. Fetch participants, attempts, and results
     const participants = await sessionService.getSessionParticipants(session.id);
     const attempts = await sessionService.getAttemptsForSession(session.id);
     const results = await sessionService.getResultsForSession(session.id);
@@ -68,131 +68,110 @@ export const analyticsService = {
         };
       });
 
-      const isSubmitted = att?.status === 'submitted' || Boolean(res);
-      const totalScore = res ? res.total_score : 0;
-      const maxPossible = res ? res.max_possible_score : (quiz.questions || []).reduce((acc, q) => acc + q.marks, 0);
-      const percentage = res ? res.percentage : 0;
-      const passed = res ? res.passed : false;
-      const duration = res?.duration_seconds || att?.duration_seconds || 420;
-
+      const isSubmitted = att?.status === 'submitted' || att?.status === 'graded';
       if (isSubmitted && res) {
         submittedCount++;
-        totalScoreSum += percentage;
-        percentages.push(percentage);
-        if (passed) passedCount++;
-        durationSum += duration;
+        totalScoreSum += res.total_score;
+        percentages.push(res.percentage);
+        if (res.passed) passedCount++;
+        if (res.duration_seconds) durationSum += res.duration_seconds;
       }
 
       matrixRows.push({
         participant_id: p.id,
         student_name: p.student_name,
-        student_id: p.student_id,
-        attempt_id: att ? att.id : '',
-        status: att ? att.status : 'in_progress',
-        total_score: totalScore,
-        max_possible_score: maxPossible,
-        percentage,
-        passed,
-        duration_seconds: duration,
+        attempt_id: att?.id,
+        status: att ? att.status : 'joined',
+        total_score: res ? res.total_score : 0,
+        max_possible_score: res ? res.max_possible_score : 0,
+        percentage: res ? res.percentage : 0,
+        passed: res ? res.passed : false,
+        duration_seconds: res?.duration_seconds,
         is_released_to_student: res ? res.is_released_to_student : false,
-        submitted_at: att?.submitted_at,
         answers: answersMap,
       });
     }
 
-    // 4. Calculate aggregates
-    percentages.sort((a, b) => a - b);
+    // 4. Calculate Aggregate Metrics
     const classAvgPct =
-      submittedCount > 0 ? Math.round((totalScoreSum / submittedCount) * 10) / 10 : 0;
-    const medianPct =
-      percentages.length > 0
-        ? percentages.length % 2 === 1
-          ? percentages[Math.floor(percentages.length / 2)]!
-          : Math.round(((percentages[percentages.length / 2 - 1]! + percentages[percentages.length / 2]!) / 2) * 10) / 10
+      submittedCount > 0
+        ? Math.round((percentages.reduce((a, b) => a + b, 0) / submittedCount) * 10) / 10
         : 0;
-    const highestScore = percentages.length > 0 ? Math.max(...percentages) : 0;
-    const lowestScore = percentages.length > 0 ? Math.min(...percentages) : 0;
+
+    const sortedPcts = [...percentages].sort((a, b) => a - b);
+    const medianPct =
+      sortedPcts.length > 0
+        ? sortedPcts.length % 2 === 0
+          ? Math.round(
+              ((sortedPcts[sortedPcts.length / 2 - 1]! + sortedPcts[sortedPcts.length / 2]!) / 2) * 10
+            ) / 10
+          : sortedPcts[Math.floor(sortedPcts.length / 2)]!
+        : 0;
+
+    const highestScore = sortedPcts.length > 0 ? sortedPcts[sortedPcts.length - 1]! : 0;
+    const lowestScore = sortedPcts.length > 0 ? sortedPcts[0]! : 0;
     const passRate =
       submittedCount > 0 ? Math.round((passedCount / submittedCount) * 1000) / 10 : 0;
-    const avgDuration =
-      submittedCount > 0 ? Math.round(durationSum / submittedCount) : 0;
+    const avgDuration = submittedCount > 0 ? Math.round(durationSum / submittedCount) : 0;
 
     // 5. Score Distribution Buckets
-    const dist90_100 = percentages.filter((p) => p >= 90).length;
-    const dist75_89 = percentages.filter((p) => p >= 75 && p < 90).length;
-    const dist60_74 = percentages.filter((p) => p >= 60 && p < 75).length;
-    const distBelow60 = percentages.filter((p) => p < 60).length;
+    const distributionMap: Record<string, number> = {
+      '90-100%': 0,
+      '75-89%': 0,
+      '60-74%': 0,
+      '0-59%': 0,
+    };
 
-    const scoreDistribution: ScoreDistributionBucket[] = [
-      {
-        label: '90–100% (Mastery)',
-        count: dist90_100,
-        percentage: submittedCount > 0 ? Math.round((dist90_100 / submittedCount) * 100) : 0,
-      },
-      {
-        label: '75–89% (Proficient)',
-        count: dist75_89,
-        percentage: submittedCount > 0 ? Math.round((dist75_89 / submittedCount) * 100) : 0,
-      },
-      {
-        label: '60–74% (Passing)',
-        count: dist60_74,
-        percentage: submittedCount > 0 ? Math.round((dist60_74 / submittedCount) * 100) : 0,
-      },
-      {
-        label: '<60% (Needs Review)',
-        count: distBelow60,
-        percentage: submittedCount > 0 ? Math.round((distBelow60 / submittedCount) * 100) : 0,
-      },
-    ];
+    percentages.forEach((pct) => {
+      if (pct >= 90) distributionMap['90-100%']!++;
+      else if (pct >= 75) distributionMap['75-89%']!++;
+      else if (pct >= 60) distributionMap['60-74%']!++;
+      else distributionMap['0-59%']!++;
+    });
+
+    const scoreDistribution: ScoreDistributionBucket[] = Object.entries(distributionMap).map(
+      ([range, count]) => ({
+        label: range,
+        range,
+        count,
+        percentage_of_class:
+          submittedCount > 0 ? Math.round((count / submittedCount) * 1000) / 10 : 0,
+      })
+    );
 
     // 6. Question Accuracy Metrics
     const questionAccuracies: QuestionAccuracyMetric[] = (quiz.questions || []).map(
       (q, idx) => {
-        let correctCount = 0;
-        let partialCount = 0;
-        let incorrectCount = 0;
-        let unansweredCount = 0;
-        let scoreSum = 0;
-        let totalAnswered = 0;
+        let correctOrPartialScoreSum = 0;
+        let answeredCount = 0;
 
         matrixRows.forEach((row) => {
-          const ans = row.answers[q.id];
-          if (!ans || ans.is_unanswered) {
-            unansweredCount++;
-          } else {
-            totalAnswered++;
-            scoreSum += ans.score_awarded;
-            if (ans.is_correct) correctCount++;
-            else if (ans.is_partial) partialCount++;
-            else incorrectCount++;
+          const cell = row.answers[q.id];
+          if (cell && !cell.is_unanswered) {
+            answeredCount++;
+            correctOrPartialScoreSum += cell.score_awarded;
           }
         });
 
+        const maxTotalPoints = (participants.length || 1) * q.marks;
         const accuracyPct =
-          matrixRows.length > 0
-            ? Math.round((correctCount / matrixRows.length) * 1000) / 10
-            : 0;
-        const avgScore =
-          matrixRows.length > 0
-            ? Math.round((scoreSum / matrixRows.length) * 100) / 100
+          maxTotalPoints > 0
+            ? Math.round((correctOrPartialScoreSum / maxTotalPoints) * 1000) / 10
             : 0;
 
         return {
           question_id: q.id,
-          order_index: idx + 1,
+          order_index: idx,
           prompt: q.prompt,
           type: q.type,
           marks: q.marks,
-          total_answers: totalAnswered,
-          correct_count: correctCount,
-          partial_count: partialCount,
-          incorrect_count: incorrectCount,
-          unanswered_count: unansweredCount,
-          average_score: avgScore,
+          topic: q.clinical_scenario ? 'Clinical Cases' : 'Core Curriculum',
           accuracy_percentage: accuracyPct,
-          is_frequently_missed: accuracyPct < 60,
-          topic: quiz.topic || 'General',
+          average_score:
+            participants.length > 0
+              ? Math.round((correctOrPartialScoreSum / participants.length) * 10) / 10
+              : 0,
+          times_answered: answeredCount,
         };
       }
     );

@@ -20,65 +20,42 @@ import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { Question, LiveSession, Participant, Attempt, Result } from '../../types';
 import { sessionService, JoinSessionResponse } from '../../services/sessionService';
-import { DEMO_QUIZZES } from '../../lib/mockData';
 
 export const ExaminationPage: React.FC = () => {
   const location = useLocation();
 
-  // Location state or fallback init
+  // Location state from StudentJoinPage joinLiveSession
   const joinState = location.state as JoinSessionResponse | undefined;
 
-  const [session, setSession] = useState<LiveSession>(
-    joinState?.session || {
-      id: 'sess-demo-001',
-      room_code: 'BIO101',
-      teacher_id: 'usr-teach-001',
-      quiz_id: 'qz-001',
-      mode: 'student_paced',
-      status: 'active',
-      current_question_index: 0,
-      allow_guest_join: true,
-      require_waiting_room: false,
-      is_locked: false,
-      expires_at: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
-      created_at: new Date().toISOString(),
-    }
-  );
+  if (!joinState) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-6 bg-navy-50/50 dark:bg-navy-950/60">
+        <div className="max-w-md w-full text-center space-y-4 p-8 rounded-2xl bg-white dark:bg-navy-900 border border-navy-200 dark:border-navy-800 shadow-xl">
+          <div className="h-12 w-12 rounded-2xl bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center mx-auto">
+            <Hourglass className="h-6 w-6" />
+          </div>
+          <h2 className="text-xl font-bold text-navy-900 dark:text-white">
+            No Active Assessment Joined
+          </h2>
+          <p className="text-sm text-navy-500 dark:text-navy-400">
+            You have not joined an active examination session. Please enter the room code provided by your instructor to begin.
+          </p>
+          <div className="pt-2">
+            <Link to="/join">
+              <Button variant="primary" size="md" className="w-full">
+                Enter Room Code
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
-  const [participant, setParticipant] = useState<Participant>(
-    joinState?.participant || {
-      id: 'part-demo-001',
-      session_id: 'sess-demo-001',
-      student_name: 'Alex Rivera',
-      is_approved: true,
-      joined_at: new Date().toISOString(),
-      last_ping_at: new Date().toISOString(),
-    }
-  );
-
-  const [attempt, setAttempt] = useState<Attempt>(
-    joinState?.attempt || {
-      id: 'att-demo-001',
-      session_id: 'sess-demo-001',
-      quiz_id: 'qz-001',
-      attempt_number: 1,
-      status: 'in_progress',
-      started_at: new Date().toISOString(),
-    }
-  );
-
-  const [questions] = useState<Question[]>(() => {
-    if (joinState?.questions && joinState.questions.length > 0) {
-      return joinState.questions;
-    }
-    const defaultQuiz = DEMO_QUIZZES[0]!;
-    return (defaultQuiz.questions || []).map((q) => ({
-      ...q,
-      explanation: undefined, // Shielded during exam
-      options: q.options?.map((opt) => ({ ...opt, is_correct: undefined })),
-    }));
-  });
-
+  const [session, setSession] = useState<LiveSession>(joinState.session);
+  const [participant, setParticipant] = useState<Participant>(joinState.participant);
+  const [attempt, setAttempt] = useState<Attempt>(joinState.attempt);
+  const [questions] = useState<Question[]>(joinState.questions || []);
   const [currentIndex, setCurrentIndex] = useState(0);
 
   // Answers State: questionId -> value (option ID, array of IDs, or text string)

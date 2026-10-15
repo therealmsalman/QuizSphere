@@ -9,7 +9,7 @@ import { Badge } from '../common/Badge';
 export const Navbar: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const location = useLocation();
-  const { isAuthenticated, profile, role, signOut, isConfigured, switchDemoRole } = useAuth();
+  const { isAuthenticated, profile, role, signOut } = useAuth();
 
   const navLinks = [
     { label: 'Home', path: '/' },
@@ -60,22 +60,6 @@ export const Navbar: React.FC = () => {
           {/* Right Action Controls */}
           <div className="hidden md:flex items-center gap-3">
             <ThemeToggle />
-
-            {/* Offline role switcher helper */}
-            {!isConfigured && (
-              <div className="flex items-center gap-1 bg-navy-100 dark:bg-navy-800 p-1 rounded-lg text-xs">
-                <span className="text-[10px] text-navy-500 px-1 font-semibold">Demo Role:</span>
-                <select
-                  value={role}
-                  onChange={(e) => switchDemoRole(e.target.value as 'teacher' | 'student' | 'admin')}
-                  className="bg-transparent text-navy-800 dark:text-navy-200 font-bold focus:outline-none cursor-pointer"
-                >
-                  <option value="teacher">Teacher</option>
-                  <option value="student">Student</option>
-                  <option value="admin">Admin</option>
-                </select>
-              </div>
-            )}
 
             {isAuthenticated ? (
               <div className="flex items-center gap-3">

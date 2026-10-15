@@ -6,13 +6,13 @@ import {
   User,
   ShieldAlert,
   Loader2,
-  Sparkles,
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { Card, CardContent } from '../../components/common/Card';
 import { sessionService } from '../../services/sessionService';
 import { useAuth } from '../../context/AuthContext';
+import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 
 export const StudentJoinPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -21,10 +21,12 @@ export const StudentJoinPage: React.FC = () => {
 
   const [roomCode, setRoomCode] = useState(searchParams.get('code') || '');
   const [studentName, setStudentName] = useState(
-    profile?.full_name || 'Alex Rivera'
+    profile?.full_name || ''
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [studentAttempts, setStudentAttempts] = useState<any[]>([]);
+  const [isLoadingAttempts, setIsLoadingAttempts] = useState(false);
 
   useEffect(() => {
     const codeFromUrl = searchParams.get('code');
@@ -35,6 +37,26 @@ export const StudentJoinPage: React.FC = () => {
       setStudentName(profile.full_name);
     }
   }, [searchParams, profile]);
+
+  useEffect(() => {
+    if (!profile?.id || !isSupabaseConfigured) return;
+    const fetchAttempts = async () => {
+      setIsLoadingAttempts(true);
+      try {
+        const { data } = await supabase
+          .from('attempts')
+          .select('id, quiz_id, status, total_score, max_possible_score, percentage, created_at')
+          .eq('student_id', profile.id)
+          .order('created_at', { ascending: false });
+        setStudentAttempts(data || []);
+      } catch {
+        setStudentAttempts([]);
+      } finally {
+        setIsLoadingAttempts(false);
+      }
+    };
+    fetchAttempts();
+  }, [profile?.id]);
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,11 +152,37 @@ export const StudentJoinPage: React.FC = () => {
               </Button>
             </form>
 
-            <div className="pt-4 border-t border-navy-100 dark:border-navy-800 text-center">
-              <span className="text-xs text-navy-500 dark:text-navy-400 flex items-center justify-center gap-1">
-                <Sparkles className="h-3 w-3 text-teal-500" />
-                Active Demo Room available: <strong className="font-mono text-brand-600 dark:text-brand-400">BIO101</strong>
-              </span>
+            <div className="pt-6 border-t border-navy-100 dark:border-navy-800 space-y-3">
+              <h3 className="text-sm font-semibold text-navy-900 dark:text-white">
+                Assessment History
+              </h3>
+              {isLoadingAttempts ? (
+                <div className="flex items-center justify-center py-4">
+                  <Loader2 className="h-4 w-4 animate-spin text-navy-400" />
+                </div>
+              ) : studentAttempts.length === 0 ? (
+                <div className="text-center py-4">
+                  <p className="text-sm text-navy-500 dark:text-navy-400">
+                    No examination attempts yet.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-48 overflow-y-auto">
+                  {studentAttempts.map((att) => (
+                    <div
+                      key={att.id}
+                      className="flex items-center justify-between p-2.5 rounded-lg bg-navy-50 dark:bg-navy-900/50 text-xs"
+                    >
+                      <span className="font-mono text-navy-600 dark:text-navy-300">
+                        {att.id.slice(0, 8)}...
+                      </span>
+                      <span className="font-semibold text-navy-900 dark:text-white">
+                        {att.percentage !== null ? `${att.percentage}%` : att.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>

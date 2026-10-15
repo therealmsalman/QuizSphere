@@ -249,7 +249,8 @@ describe('Supabase Authentication & Session Management Suite', () => {
         data: {
           full_name: 'Jane Student',
           role: 'student',
-          school_or_institution: undefined,
+          school_or_institution: null,
+          student_id_number: null,
         },
       },
     });

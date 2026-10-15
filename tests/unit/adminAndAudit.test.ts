@@ -1,15 +1,21 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { adminService } from '../../src/services/adminService';
-import { DEMO_USER_STUDENT } from '../../src/lib/mockData';
+import { TEST_USER_STUDENT as DEMO_USER_STUDENT } from '../fixtures/testData';
+import { resetTestDb } from '../helpers/mockDb';
 
-vi.mock('../../src/lib/supabase', () => ({
-  isSupabaseConfigured: false,
-  supabase: {},
-}));
+vi.mock('../../src/lib/supabase', async () => {
+  const { mockSupabase } = await import('../helpers/mockDb');
+  return {
+    isSupabaseConfigured: true,
+    supabase: mockSupabase,
+    missingConfigVars: [],
+    getSupabaseConfigStatus: () => ({ isConfigured: true, projectUrl: 'https://test.supabase.co', hasPublishableKey: true, missingVariables: [] }),
+  };
+});
 
 describe('Stage 6: Administrator Governance & Security Audit Trails', () => {
   beforeEach(() => {
-    adminService._resetMemoryStore();
+    resetTestDb();
   });
 
   describe('1. Platform Telemetry Metrics', () => {

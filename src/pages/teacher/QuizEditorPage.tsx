@@ -49,7 +49,7 @@ export const QuizEditorPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { profile } = useAuth();
-  const teacherId = profile?.id || 'usr-teach-001';
+  const teacherId = profile?.id || '';
 
   // Quiz Metadata State
   const [quizId, setQuizId] = useState<string>(id && id !== 'new' ? id : `qz-temp-${Date.now()}`);

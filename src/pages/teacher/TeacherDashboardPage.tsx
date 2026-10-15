@@ -31,20 +31,32 @@ import { TeacherLayout } from '../../components/layout/TeacherLayout';
 import { Card, CardContent } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
 import { Badge } from '../../components/common/Badge';
-import { DEMO_CLASSES } from '../../lib/mockData';
 import { quizService } from '../../services/quizService';
 import { sessionService } from '../../services/sessionService';
+import { classService } from '../../services/classService';
+import { questionBankService } from '../../services/questionBankService';
 import { useAuth } from '../../context/AuthContext';
-import { Quiz, LiveSession, Participant, SessionMode, SessionStatus } from '../../types';
+import { Quiz, LiveSession, Participant, SessionMode, SessionStatus, ClassGroup } from '../../types';
+import { supabase } from '../../lib/supabase';
 
 export const TeacherDashboardPage: React.FC = () => {
   const { profile } = useAuth();
-  const teacherId = profile?.id || 'usr-teach-001';
+  const teacherId = profile?.id || '';
 
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
+  const [classes, setClasses] = useState<ClassGroup[]>([]);
+  const [banksCount, setBanksCount] = useState<number>(0);
+  const [completedAttemptsCount, setCompletedAttemptsCount] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<'active' | 'archived'>('active');
   const [copiedCode, setCopiedCode] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  // Create Class Modal State
+  const [showCreateClassModal, setShowCreateClassModal] = useState(false);
+  const [newClassName, setNewClassName] = useState('');
+  const [newClassSection, setNewClassSection] = useState('');
+  const [newClassDescription, setNewClassDescription] = useState('');
+  const [isCreatingClass, setIsCreatingClass] = useState(false);
 
   // Live session state
   const [activeSession, setActiveSession] = useState<LiveSession | null>(null);
@@ -61,11 +73,44 @@ export const TeacherDashboardPage: React.FC = () => {
   const [launchLoading, setLaunchLoading] = useState<boolean>(false);
 
   const loadQuizzes = useCallback(async () => {
-    const list = await quizService.getQuizzesByTeacher(teacherId, { includeArchived: true });
-    setQuizzes(list);
+    if (!teacherId) return;
+    try {
+      const list = await quizService.getQuizzesByTeacher(teacherId, { includeArchived: true });
+      setQuizzes(list);
+    } catch (err) {
+      console.warn('Failed to load teacher quizzes:', err);
+    }
+  }, [teacherId]);
+
+  const loadClasses = useCallback(async () => {
+    if (!teacherId) return;
+    try {
+      const classList = await classService.getClassesByTeacher(teacherId);
+      setClasses(classList);
+    } catch (err) {
+      console.warn('Failed to load teacher classes:', err);
+    }
+  }, [teacherId]);
+
+  const loadMetrics = useCallback(async () => {
+    if (!teacherId) return;
+    try {
+      const [banks, { count: attemptsCount }] = await Promise.all([
+        questionBankService.getQuestionBanks(teacherId).catch(() => []),
+        supabase
+          .from('attempts')
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['submitted', 'graded']),
+      ]);
+      setBanksCount(banks.length);
+      setCompletedAttemptsCount(attemptsCount || 0);
+    } catch (err) {
+      console.warn('Failed to load teacher metrics:', err);
+    }
   }, [teacherId]);
 
   const loadActiveSession = useCallback(async () => {
+    if (!teacherId) return;
     try {
       const sess = await sessionService.getActiveSessionForTeacher(teacherId);
       setActiveSession(sess);
@@ -80,8 +125,34 @@ export const TeacherDashboardPage: React.FC = () => {
 
   useEffect(() => {
     loadQuizzes();
+    loadClasses();
+    loadMetrics();
     loadActiveSession();
-  }, [loadQuizzes, loadActiveSession]);
+  }, [loadQuizzes, loadClasses, loadMetrics, loadActiveSession]);
+
+  const handleCreateClass = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newClassName.trim() || !teacherId) return;
+    setIsCreatingClass(true);
+    try {
+      await classService.createClass(teacherId, {
+        name: newClassName.trim(),
+        section: newClassSection.trim() || undefined,
+        description: newClassDescription.trim() || undefined,
+      });
+      await loadClasses();
+      setShowCreateClassModal(false);
+      setNewClassName('');
+      setNewClassSection('');
+      setNewClassDescription('');
+      setStatusMessage('✓ Class created successfully!');
+      setTimeout(() => setStatusMessage(null), 3000);
+    } catch (err: unknown) {
+      setStatusMessage(`Error: ${(err as Error).message}`);
+    } finally {
+      setIsCreatingClass(false);
+    }
+  };
 
   // Periodic refresh for active session participants
   useEffect(() => {
@@ -605,7 +676,7 @@ export const TeacherDashboardPage: React.FC = () => {
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <Badge variant="navy">STANDBY</Badge>
-                  <span className="text-xs text-navy-500">No active live assessment in session</span>
+                  <span className="text-xs text-navy-500">No active sessions.</span>
                 </div>
                 <h4 className="text-base font-bold text-navy-900 dark:text-white">
                   Ready to test your classroom in real time?
@@ -653,7 +724,9 @@ export const TeacherDashboardPage: React.FC = () => {
                 <p className="text-xs font-medium text-navy-500 dark:text-navy-400 uppercase tracking-wider">
                   Enrolled Students
                 </p>
-                <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">60</h4>
+                <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">
+                  {classes.reduce((acc, c) => acc + (c.student_count || 0), 0)}
+                </h4>
               </div>
             </CardContent>
           </Card>
@@ -667,7 +740,9 @@ export const TeacherDashboardPage: React.FC = () => {
                 <p className="text-xs font-medium text-navy-500 dark:text-navy-400 uppercase tracking-wider">
                   Active Banks
                 </p>
-                <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">2</h4>
+                <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">
+                  {banksCount}
+                </h4>
               </div>
             </CardContent>
           </Card>
@@ -681,7 +756,9 @@ export const TeacherDashboardPage: React.FC = () => {
                 <p className="text-xs font-medium text-navy-500 dark:text-navy-400 uppercase tracking-wider">
                   Completed Attempts
                 </p>
-                <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">142</h4>
+                <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">
+                  {completedAttemptsCount}
+                </h4>
               </div>
             </CardContent>
           </Card>
@@ -727,13 +804,28 @@ export const TeacherDashboardPage: React.FC = () => {
               <div className="text-center py-12 border-2 border-dashed border-navy-200 dark:border-navy-800 rounded-2xl text-navy-500">
                 <FileQuestion className="h-10 w-10 mx-auto text-navy-400 mb-2" />
                 <p className="font-semibold text-navy-800 dark:text-navy-200">
-                  {activeTab === 'active' ? 'No active assessments' : 'No archived assessments'}
+                  {quizzes.length === 0
+                    ? "You haven't created any quizzes yet."
+                    : activeTab === 'active'
+                    ? 'No active assessments'
+                    : 'No archived assessments'}
                 </p>
                 <p className="text-xs text-navy-400 mt-1">
-                  {activeTab === 'active'
+                  {quizzes.length === 0
+                    ? 'Build your first assessment with automated server grading.'
+                    : activeTab === 'active'
                     ? 'Create your first quiz or duplicate one to get started.'
                     : 'Archived quizzes will appear here.'}
                 </p>
+                {quizzes.length === 0 && (
+                  <div className="pt-3">
+                    <Link to="/quizzes/new">
+                      <Button variant="primary" size="sm" leftIcon={<PlusCircle className="h-4 w-4" />}>
+                        Create Quiz
+                      </Button>
+                    </Link>
+                  </div>
+                )}
               </div>
             ) : (
               filteredQuizzes.map((quiz) => (
@@ -847,29 +939,62 @@ export const TeacherDashboardPage: React.FC = () => {
 
         {/* Class Overview */}
         <div className="space-y-4">
-          <h3 className="text-lg font-bold text-navy-950 dark:text-white">Class Roster</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {DEMO_CLASSES.map((cls) => (
-              <Card key={cls.id}>
-                <CardContent className="p-5 space-y-3">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h4 className="font-bold text-navy-900 dark:text-white">{cls.name}</h4>
-                      <p className="text-xs text-navy-500">{cls.section}</p>
-                    </div>
-                    <Badge variant="teal">Join PIN: {cls.join_code}</Badge>
-                  </div>
-                  <p className="text-xs text-navy-600 dark:text-navy-400">{cls.description}</p>
-                  <div className="pt-2 border-t border-navy-100 dark:border-navy-800 flex items-center justify-between text-xs text-navy-500">
-                    <span>{cls.student_count} Enrolled Students</span>
-                    <button className="text-brand-600 dark:text-brand-400 hover:underline">
-                      Manage Roster &rarr;
-                    </button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-bold text-navy-950 dark:text-white">Class Roster</h3>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowCreateClassModal(true)}
+              leftIcon={<PlusCircle className="h-3.5 w-3.5" />}
+            >
+              Create Class
+            </Button>
           </div>
+
+          {classes.length === 0 ? (
+            <div className="text-center py-10 border-2 border-dashed border-navy-200 dark:border-navy-800 rounded-2xl p-6 space-y-3">
+              <Users className="h-10 w-10 mx-auto text-navy-400" />
+              <p className="font-semibold text-navy-800 dark:text-navy-200">
+                No classes created yet.
+              </p>
+              <p className="text-xs text-navy-400 max-w-sm mx-auto">
+                Organize your students into classes to assign targeted assessments and monitor group mastery.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowCreateClassModal(true)}
+                leftIcon={<PlusCircle className="h-4 w-4" />}
+              >
+                Create Class
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {classes.map((cls) => (
+                <Card key={cls.id}>
+                  <CardContent className="p-5 space-y-3">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h4 className="font-bold text-navy-900 dark:text-white">{cls.name}</h4>
+                        <p className="text-xs text-navy-500">{cls.section || 'General'}</p>
+                      </div>
+                      <Badge variant="teal">Join PIN: {cls.join_code}</Badge>
+                    </div>
+                    <p className="text-xs text-navy-600 dark:text-navy-400">
+                      {cls.description || 'No description provided.'}
+                    </p>
+                    <div className="pt-2 border-t border-navy-100 dark:border-navy-800 flex items-center justify-between text-xs text-navy-500">
+                      <span>{cls.student_count} Enrolled Students</span>
+                      <span className="text-brand-600 dark:text-brand-400 font-medium">
+                        Active Group
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -1052,6 +1177,98 @@ export const TeacherDashboardPage: React.FC = () => {
                   leftIcon={<Zap className="h-4 w-4" />}
                 >
                   Launch Room Now
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create Class Modal */}
+      {showCreateClassModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/70 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white dark:bg-navy-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-navy-200 dark:border-navy-800 space-y-5">
+            <div className="flex items-center justify-between border-b border-navy-100 dark:border-navy-800 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="h-9 w-9 rounded-xl bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center">
+                  <Users className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-navy-950 dark:text-white">
+                    Create New Class
+                  </h3>
+                  <p className="text-xs text-navy-500">
+                    Add a classroom roster group for your students
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateClassModal(false)}
+                className="p-1 rounded-lg hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-400 hover:text-navy-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateClass} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-navy-700 dark:text-navy-300 uppercase mb-1">
+                  Class Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newClassName}
+                  onChange={(e) => setNewClassName(e.target.value)}
+                  placeholder="e.g. Advanced Biology"
+                  className="w-full px-3 py-2 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-navy-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-navy-700 dark:text-navy-300 uppercase mb-1">
+                  Section / Period (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={newClassSection}
+                  onChange={(e) => setNewClassSection(e.target.value)}
+                  placeholder="e.g. Period 2 or Fall 2026"
+                  className="w-full px-3 py-2 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-navy-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-navy-700 dark:text-navy-300 uppercase mb-1">
+                  Description (Optional)
+                </label>
+                <textarea
+                  value={newClassDescription}
+                  onChange={(e) => setNewClassDescription(e.target.value)}
+                  rows={3}
+                  placeholder="e.g. Cellular mechanics, molecular genetics, and biochemical pathways"
+                  className="w-full px-3 py-2 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-navy-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  onClick={() => setShowCreateClassModal(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  isLoading={isCreatingClass}
+                  leftIcon={<PlusCircle className="h-4 w-4" />}
+                >
+                  Create Class
                 </Button>
               </div>
             </form>

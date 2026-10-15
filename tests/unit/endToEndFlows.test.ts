@@ -5,17 +5,27 @@ import { analyticsService } from '../../src/services/analyticsService';
 import { adminService } from '../../src/services/adminService';
 import { storageService } from '../../src/services/storageService';
 import { Quiz } from '../../src/types';
-import { DEMO_QUIZZES, DEMO_USER_TEACHER } from '../../src/lib/mockData';
+import { TEST_QUIZZES as DEMO_QUIZZES, TEST_USER_TEACHER as DEMO_USER_TEACHER } from '../fixtures/testData';
+import { resetTestDb } from '../helpers/mockDb';
 
-vi.mock('../../src/lib/supabase', () => ({
-  isSupabaseConfigured: false,
-  supabase: {},
-}));
+vi.mock('../../src/lib/supabase', async () => {
+  const { mockSupabase } = await import('../helpers/mockDb');
+  return {
+    isSupabaseConfigured: true,
+    supabase: mockSupabase,
+    missingConfigVars: [],
+    getSupabaseConfigStatus: () => ({
+      isConfigured: true,
+      projectUrl: 'https://test.supabase.co',
+      hasPublishableKey: true,
+      missingVariables: [],
+    }),
+  };
+});
 
 describe('Stage 6: End-to-End Core Workflow Integration', () => {
   beforeEach(() => {
-    sessionService.resetMemoryStore();
-    adminService._resetMemoryStore();
+    resetTestDb();
   });
 
   it('executes the full assessment lifecycle: authoring -> live launch -> student test -> server grading -> release -> audit trail', async () => {

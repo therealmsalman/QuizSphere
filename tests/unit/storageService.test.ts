@@ -2,8 +2,17 @@ import { describe, it, expect, vi } from 'vitest';
 import { storageService } from '../../src/services/storageService';
 
 vi.mock('../../src/lib/supabase', () => ({
-  isSupabaseConfigured: false,
-  supabase: {},
+  isSupabaseConfigured: true,
+  supabase: {
+    storage: {
+      from: vi.fn(() => ({
+        upload: vi.fn().mockImplementation((path: string) => Promise.resolve({ data: { path }, error: null })),
+        getPublicUrl: vi.fn().mockImplementation((path: string) => ({
+          data: { publicUrl: `https://aequmgnmjtljnczelnei.supabase.co/storage/v1/object/public/quiz-assets/${path}` },
+        })),
+      })),
+    },
+  },
 }));
 
 describe('Stage 6: Storage Service & Safe Image Upload Policies', () => {

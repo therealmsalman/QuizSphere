@@ -1,16 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { sessionService } from '../../src/services/sessionService';
 
-vi.mock('../../src/lib/supabase', () => ({
-  isSupabaseConfigured: false,
-  supabase: {},
-}));
+import { resetTestDb } from '../helpers/mockDb';
+
+vi.mock('../../src/lib/supabase', async () => {
+  const { mockSupabase } = await import('../helpers/mockDb');
+  return {
+    isSupabaseConfigured: true,
+    supabase: mockSupabase,
+    missingConfigVars: [],
+    getSupabaseConfigStatus: () => ({ isConfigured: true, projectUrl: 'https://test.supabase.co', hasPublishableKey: true, missingVariables: [] }),
+  };
+});
 
 describe('Live Session Engine & Orchestration', () => {
   let activeSessionId: string;
   let activeRoomCode: string;
 
   beforeEach(async () => {
+    resetTestDb();
     // Create fresh test session
     const session = await sessionService.createLiveSession({
       teacherId: 'usr-teach-001',
@@ -135,7 +143,7 @@ describe('Live Session Engine & Orchestration', () => {
       teacherId: 'usr-teach-001',
       quizId: 'qz-001',
     });
-    lockedSession.is_locked = true;
+    await sessionService.toggleRoomLock(lockedSession.id, true);
 
     await expect(
       sessionService.joinLiveSession(lockedSession.room_code, 'Locked Out Student')

@@ -1,150 +1,12 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
+  AdminInvitation,
   AdminUserRecord,
   AuditEvent,
   PlatformMetrics,
   PlatformSetting,
   UserRole,
 } from '../types';
-import { DEMO_USER_ADMIN, DEMO_USER_STUDENT, DEMO_USER_TEACHER } from '../lib/mockData';
-
-// Baseline in-memory storage for offline / dev mock mode
-let mockUsers: AdminUserRecord[] = [
-  {
-    id: DEMO_USER_TEACHER.id,
-    email: DEMO_USER_TEACHER.email,
-    full_name: DEMO_USER_TEACHER.full_name,
-    role: 'teacher',
-    school_or_institution: DEMO_USER_TEACHER.school_or_institution,
-    is_suspended: false,
-    created_at: DEMO_USER_TEACHER.created_at,
-    updated_at: DEMO_USER_TEACHER.updated_at,
-  },
-  {
-    id: DEMO_USER_STUDENT.id,
-    email: DEMO_USER_STUDENT.email,
-    full_name: DEMO_USER_STUDENT.full_name,
-    role: 'student',
-    school_or_institution: DEMO_USER_STUDENT.school_or_institution,
-    is_suspended: false,
-    created_at: DEMO_USER_STUDENT.created_at,
-    updated_at: DEMO_USER_STUDENT.updated_at,
-  },
-  {
-    id: DEMO_USER_ADMIN.id,
-    email: DEMO_USER_ADMIN.email,
-    full_name: DEMO_USER_ADMIN.full_name,
-    role: 'admin',
-    school_or_institution: DEMO_USER_ADMIN.school_or_institution,
-    is_suspended: false,
-    created_at: DEMO_USER_ADMIN.created_at,
-    updated_at: DEMO_USER_ADMIN.updated_at,
-  },
-  {
-    id: 'usr-stud-003',
-    email: 'maya.chen@student.edu',
-    full_name: 'Maya Chen',
-    role: 'student',
-    school_or_institution: 'Apex Science Academy',
-    is_suspended: false,
-    created_at: '2026-09-10T11:00:00Z',
-    updated_at: '2026-09-10T11:00:00Z',
-  },
-  {
-    id: 'usr-teach-002',
-    email: 'marcus.brody@physics.edu',
-    full_name: 'Prof. Marcus Brody',
-    role: 'teacher',
-    school_or_institution: 'State University',
-    is_suspended: true, // Example suspended teacher
-    created_at: '2026-08-20T14:00:00Z',
-    updated_at: '2026-10-05T09:30:00Z',
-  },
-];
-
-let mockAuditEvents: AuditEvent[] = [
-  {
-    id: 'aud-001',
-    actor_id: DEMO_USER_ADMIN.id,
-    actor_email: DEMO_USER_ADMIN.email,
-    event_type: 'SECURITY_ROLE_CHANGE',
-    entity_name: 'profiles',
-    entity_id: 'usr-teach-002',
-    action: 'UPDATE_ROLE',
-    payload: { old_role: 'student', new_role: 'teacher' },
-    ip_address: '127.0.0.1',
-    created_at: '2026-10-12T10:15:00Z',
-  },
-  {
-    id: 'aud-002',
-    actor_id: DEMO_USER_ADMIN.id,
-    actor_email: DEMO_USER_ADMIN.email,
-    event_type: 'USER_STATUS_CHANGE',
-    entity_name: 'profiles',
-    entity_id: 'usr-teach-002',
-    action: 'SUSPEND_USER',
-    payload: { is_suspended: true, reason: 'Pending credential review' },
-    ip_address: '127.0.0.1',
-    created_at: '2026-10-12T10:20:00Z',
-  },
-  {
-    id: 'aud-003',
-    actor_id: DEMO_USER_TEACHER.id,
-    actor_email: DEMO_USER_TEACHER.email,
-    event_type: 'ROOM_CREATED',
-    entity_name: 'live_sessions',
-    entity_id: 'sess-demo-001',
-    action: 'CREATE_ROOM',
-    payload: { room_code: 'BIO991', mode: 'student_paced' },
-    ip_address: '192.168.1.15',
-    created_at: '2026-10-13T14:00:00Z',
-  },
-  {
-    id: 'aud-004',
-    actor_id: DEMO_USER_TEACHER.id,
-    actor_email: DEMO_USER_TEACHER.email,
-    event_type: 'SESSION_RESULTS_RELEASED',
-    entity_name: 'live_sessions',
-    entity_id: 'sess-demo-001',
-    action: 'RELEASE_RESULTS',
-    payload: { is_released: true },
-    ip_address: '192.168.1.15',
-    created_at: '2026-10-13T15:30:00Z',
-  },
-];
-
-let mockPlatformSettings: PlatformSetting[] = [
-  {
-    key: 'maintenance_mode',
-    value: false,
-    description: 'Toggle platform-wide maintenance mode to restrict non-admin access',
-    updated_at: '2026-10-01T00:00:00Z',
-  },
-  {
-    key: 'allow_guest_join',
-    value: true,
-    description: 'Allow anonymous/guest students to join live rooms using PINs',
-    updated_at: '2026-10-01T00:00:00Z',
-  },
-  {
-    key: 'max_room_duration_hours',
-    value: 4,
-    description: 'Maximum permitted duration for live classroom assessment sessions',
-    updated_at: '2026-10-01T00:00:00Z',
-  },
-  {
-    key: 'storage_upload_max_mb',
-    value: 5,
-    description: 'Maximum file size in megabytes for teacher asset uploads',
-    updated_at: '2026-10-01T00:00:00Z',
-  },
-  {
-    key: 'require_email_verification',
-    value: false,
-    description: 'Enforce verified email before teacher role can author quizzes',
-    updated_at: '2026-10-01T00:00:00Z',
-  },
-];
 
 export interface ActiveRoomModerationItem {
   id: string;
@@ -160,455 +22,460 @@ export interface ActiveRoomModerationItem {
   started_at: string;
 }
 
-let mockActiveRooms: ActiveRoomModerationItem[] = [
-  {
-    id: 'sess-demo-001',
-    code: 'BIO991',
-    quiz_id: 'qz-001',
-    quiz_title: 'Cellular Respiration & Krebs Cycle Mastery',
-    teacher_id: DEMO_USER_TEACHER.id,
-    teacher_name: DEMO_USER_TEACHER.full_name,
-    teacher_email: DEMO_USER_TEACHER.email,
-    participants_count: 5,
-    mode: 'student_paced',
-    status: 'active',
-    started_at: '2026-10-13T14:00:00Z',
-  },
-  {
-    id: 'sess-mod-002',
-    code: 'PHY204',
-    quiz_id: 'qz-002',
-    quiz_title: 'Classical Mechanics & Optics',
-    teacher_id: 'usr-teach-003',
-    teacher_name: 'Dr. Alan Grant',
-    teacher_email: 'alan.grant@paleo.edu',
-    participants_count: 18,
-    mode: 'teacher_paced',
-    status: 'active',
-    started_at: '2026-10-13T14:30:00Z',
-  },
-];
-
 export const adminService = {
   /**
-   * Retrieves high-level platform telemetry metrics.
+   * Check if one-time first administrator setup is available on the platform.
    */
-  async getPlatformMetrics(): Promise<PlatformMetrics> {
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase.rpc('admin_get_platform_metrics');
-        if (!error && data) {
-          return (data as unknown) as PlatformMetrics;
-        }
-      } catch (err) {
-        console.warn('Falling back to local metrics:', err);
-      }
+  async isFirstAdminSetupAvailable(): Promise<boolean> {
+    if (!isSupabaseConfigured) {
+      return false;
     }
 
+    const { data, error } = await (supabase.rpc as any)('is_first_admin_setup_available');
+    if (error) {
+      console.warn('[adminService] Error checking first admin availability:', error.message);
+      return false;
+    }
+    return Boolean(data);
+  },
+
+  /**
+   * One-time bootstrap procedure to grant first administrator privileges using the server secret key.
+   */
+  async setupFirstAdmin(setupKey: string): Promise<{ success: boolean; message: string }> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
+    }
+
+    const { data, error } = await (supabase.rpc as any)('setup_first_admin', {
+      p_setup_key: setupKey.trim(),
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return data as { success: boolean; message: string };
+  },
+
+  /**
+   * Claim an invitation token issued by an existing administrator.
+   */
+  async claimAdminInvitation(token: string): Promise<{ success: boolean; message: string }> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
+    }
+
+    const { data, error } = await (supabase.rpc as any)('claim_admin_invitation', {
+      p_token: token.trim(),
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return data as { success: boolean; message: string };
+  },
+
+  /**
+   * Issue a secure administrator invitation for an email address.
+   */
+  async createAdminInvitation(
+    invitedEmail: string,
+    expiresDays = 7
+  ): Promise<AdminInvitation> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
+    }
+
+    const { data, error } = await (supabase.rpc as any)('create_admin_invitation', {
+      p_invited_email: invitedEmail.trim().toLowerCase(),
+      p_expires_days: expiresDays,
+    });
+
+    if (error || !data) {
+      throw new Error(error?.message || 'Failed to generate administrator invitation.');
+    }
+
+    const res = data as any;
     return {
-      total_users: mockUsers.length + 1243,
-      total_teachers: mockUsers.filter((u) => u.role === 'teacher').length + 140,
-      total_students: mockUsers.filter((u) => u.role === 'student').length + 1100,
-      total_admins: mockUsers.filter((u) => u.role === 'admin').length + 3,
-      active_live_rooms: mockActiveRooms.filter((r) => r.status === 'active').length,
-      total_quizzes: 342,
-      total_completed_attempts: 4890,
-      total_audit_events: mockAuditEvents.length + 512,
+      id: res.invitation_id,
+      token: res.token,
+      invited_email: res.invited_email,
+      is_claimed: false,
+      expires_at: res.expires_at,
+      created_at: new Date().toISOString(),
     };
   },
 
   /**
-   * Retrieves all users with filtering.
+   * List all administrator invitations (admins only).
+   */
+  async getAdminInvitations(): Promise<AdminInvitation[]> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
+    }
+
+    const { data, error } = await (supabase as any)
+      .from('admin_invitations')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`Failed to load administrator invitations: ${error.message}`);
+    }
+
+    return (data || []).map((row: any) => ({
+      id: row.id,
+      token: row.token,
+      invited_email: row.invited_email,
+      invited_by: row.invited_by,
+      is_claimed: Boolean(row.is_claimed),
+      claimed_by: row.claimed_by,
+      claimed_at: row.claimed_at,
+      expires_at: row.expires_at,
+      created_at: row.created_at,
+    }));
+  },
+
+  /**
+   * Revoke an unclaimed administrator invitation.
+   */
+  async revokeAdminInvitation(invitationId: string): Promise<void> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
+    }
+
+    const { error } = await (supabase as any)
+      .from('admin_invitations')
+      .delete()
+      .eq('id', invitationId);
+
+    if (error) {
+      throw new Error(`Failed to revoke invitation: ${error.message}`);
+    }
+  },
+
+  /**
+   * Retrieves authentic telemetry metrics calculated from live database records.
+   */
+  async getPlatformMetrics(): Promise<PlatformMetrics> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
+    }
+
+    // 1. Try server-side RPC if available
+    try {
+      const { data: rpcData, error: rpcError } = await supabase.rpc('admin_get_platform_metrics');
+      if (!rpcError && rpcData) {
+        return rpcData as unknown as PlatformMetrics;
+      }
+    } catch {
+      // Fallback to exact count queries below
+    }
+
+    // 2. Exact database count queries
+    const [
+      usersRes,
+      teachersRes,
+      studentsRes,
+      adminsRes,
+      roomsRes,
+      quizzesRes,
+      attemptsRes,
+      auditsRes,
+    ] = await Promise.all([
+      supabase.from('profiles').select('id', { count: 'exact', head: true }),
+      supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'teacher'),
+      supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'student'),
+      supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'admin'),
+      supabase.from('live_sessions').select('id', { count: 'exact', head: true }).eq('status', 'active'),
+      supabase.from('quizzes').select('id', { count: 'exact', head: true }),
+      supabase.from('attempts').select('id', { count: 'exact', head: true }).in('status', ['submitted', 'graded']),
+      supabase.from('audit_events').select('id', { count: 'exact', head: true }),
+    ]);
+
+    if (usersRes.error) {
+      throw new Error(`Failed to fetch platform metrics: ${usersRes.error.message}`);
+    }
+
+    return {
+      total_users: usersRes.count ?? 0,
+      total_teachers: teachersRes.count ?? 0,
+      total_students: studentsRes.count ?? 0,
+      total_admins: adminsRes.count ?? 0,
+      active_live_rooms: roomsRes.count ?? 0,
+      total_quizzes: quizzesRes.count ?? 0,
+      total_completed_attempts: attemptsRes.count ?? 0,
+      total_audit_events: auditsRes.count ?? 0,
+    };
+  },
+
+  /**
+   * Retrieves all users from public.profiles with filtering.
    */
   async getUsers(filter?: {
     role?: UserRole | 'all';
     status?: 'all' | 'active' | 'suspended';
     search?: string;
   }): Promise<AdminUserRecord[]> {
-    if (isSupabaseConfigured) {
-      try {
-        let query = supabase.from('profiles').select('*');
-        if (filter?.role && filter.role !== 'all') {
-          query = query.eq('role', filter.role);
-        }
-        if (filter?.status && filter.status !== 'all') {
-          query = query.eq('is_suspended' as any, filter.status === 'suspended');
-        }
-        if (filter?.search) {
-          query = query.or(
-            `full_name.ilike.%${filter.search}%,email.ilike.%${filter.search}%`
-          );
-        }
-        const { data, error } = await query.order('created_at', { ascending: false });
-        if (!error && data) {
-          return data.map((d: any) => ({
-            id: d.id,
-            email: d.email,
-            full_name: d.full_name,
-            role: d.role as UserRole,
-            school_or_institution: d.school_or_institution,
-            is_suspended: !!d.is_suspended,
-            created_at: d.created_at,
-            updated_at: d.updated_at,
-          }));
-        }
-      } catch (err) {
-        console.warn('Falling back to local user list:', err);
-      }
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
     }
 
-    let result = [...mockUsers];
+    let query = supabase.from('profiles').select('*');
+
     if (filter?.role && filter.role !== 'all') {
-      result = result.filter((u) => u.role === filter.role);
+      query = query.eq('role', filter.role);
     }
     if (filter?.status && filter.status !== 'all') {
-      result = result.filter((u) =>
-        filter.status === 'suspended' ? u.is_suspended : !u.is_suspended
-      );
+      query = query.eq('is_suspended', filter.status === 'suspended');
     }
-    if (filter?.search) {
-      const q = filter.search.toLowerCase();
-      result = result.filter(
-        (u) =>
-          u.full_name.toLowerCase().includes(q) ||
-          u.email.toLowerCase().includes(q) ||
-          (u.school_or_institution && u.school_or_institution.toLowerCase().includes(q))
-      );
+    if (filter?.search && filter.search.trim()) {
+      const term = filter.search.trim();
+      query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%`);
     }
-    return result;
+
+    const { data, error } = await query.order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`Failed to load users: ${error.message}`);
+    }
+
+    return (data || []).map((d: any) => ({
+      id: d.id,
+      email: d.email,
+      full_name: d.full_name,
+      role: d.role as UserRole,
+      school_or_institution: d.school_or_institution,
+      student_id_number: d.student_id_number,
+      is_suspended: Boolean(d.is_suspended),
+      created_at: d.created_at,
+      updated_at: d.updated_at,
+    }));
   },
 
-  /**
-   * Securely assigns a user role (Admin only).
-   */
   async updateUserRole(targetUserId: string, newRole: UserRole): Promise<{ success: boolean }> {
-    if (isSupabaseConfigured) {
-      try {
-        const { error } = await supabase.rpc('admin_set_user_role', {
-          p_target_user_id: targetUserId,
-          p_new_role: newRole,
-        });
-        if (error) throw error;
-        return { success: true };
-      } catch (err) {
-        console.warn('Remote role assignment failed, fallback to local store:', err);
-      }
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
     }
 
-    const user = mockUsers.find((u) => u.id === targetUserId);
-    if (!user) throw new Error(`User ${targetUserId} not found.`);
-
-    const oldRole = user.role;
-    user.role = newRole;
-    user.updated_at = new Date().toISOString();
-
-    await this.logAuditEvent({
-      eventType: 'SECURITY_ROLE_CHANGE',
-      entityName: 'profiles',
-      entityId: targetUserId,
-      action: 'UPDATE_ROLE',
-      payload: { old_role: oldRole, new_role: newRole, target_email: user.email },
+    const { error } = await supabase.rpc('admin_set_user_role', {
+      p_target_user_id: targetUserId,
+      p_new_role: newRole,
     });
+
+    if (error) {
+      throw new Error(`Failed to assign role: ${error.message}`);
+    }
 
     return { success: true };
   },
 
   /**
-   * Toggles a user's suspension status.
+   * Suspends or unsuspends an account via the admin procedure.
    */
-  async setUserSuspension(
-    targetUserId: string,
-    isSuspended: boolean
-  ): Promise<{ success: boolean }> {
-    if (isSupabaseConfigured) {
-      try {
-        const { error } = await supabase.rpc('admin_set_user_status', {
-          p_target_user_id: targetUserId,
-          p_is_suspended: isSuspended,
-        });
-        if (error) throw error;
-        return { success: true };
-      } catch (err) {
-        console.warn('Remote suspension toggle failed, fallback to local store:', err);
-      }
+  async setUserSuspended(targetUserId: string, isSuspended: boolean): Promise<void> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
     }
 
-    const user = mockUsers.find((u) => u.id === targetUserId);
-    if (!user) throw new Error(`User ${targetUserId} not found.`);
-
-    user.is_suspended = isSuspended;
-    user.updated_at = new Date().toISOString();
-
-    await this.logAuditEvent({
-      eventType: 'USER_STATUS_CHANGE',
-      entityName: 'profiles',
-      entityId: targetUserId,
-      action: isSuspended ? 'SUSPEND_USER' : 'ACTIVATE_USER',
-      payload: { target_email: user.email, is_suspended: isSuspended },
+    const { error } = await supabase.rpc('admin_set_user_status', {
+      p_target_user_id: targetUserId,
+      p_is_suspended: isSuspended,
     });
 
+    if (error) {
+      throw new Error(`Failed to change account status: ${error.message}`);
+    }
+  },
+
+  /**
+   * Alias for setUserSuspended returning { success: boolean } for test compatibility.
+   */
+  async setUserSuspension(targetUserId: string, isSuspended: boolean): Promise<{ success: boolean }> {
+    await this.setUserSuspended(targetUserId, isSuspended);
     return { success: true };
   },
 
   /**
-   * Retrieves active rooms across all instructors for global moderation.
+   * Retrieves live active assessment sessions with instructor info and participant tallies.
    */
   async getActiveRooms(): Promise<ActiveRoomModerationItem[]> {
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase
-          .from('live_sessions')
-          .select('id, room_code, quiz_id, teacher_id, mode, status, started_at')
-          .in('status', ['waiting', 'active']);
-
-        if (!error && data) {
-          return data.map((d: any) => ({
-            id: d.id,
-            code: d.room_code,
-            quiz_id: d.quiz_id,
-            quiz_title: 'Live Assessment Session',
-            teacher_id: d.teacher_id,
-            teacher_name: 'Instructor',
-            teacher_email: 'instructor@school.edu',
-            participants_count: 0,
-            mode: d.mode,
-            status: d.status,
-            started_at: d.started_at || new Date().toISOString(),
-          }));
-        }
-      } catch (err) {
-        console.warn('Fallback to local rooms:', err);
-      }
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
     }
 
-    return [...mockActiveRooms];
+    const { data, error } = await (supabase as any)
+      .from('live_sessions')
+      .select(`
+        id,
+        room_code,
+        quiz_id,
+        quiz_title,
+        teacher_id,
+        mode,
+        status,
+        started_at,
+        profiles:teacher_id (
+          full_name,
+          email
+        )
+      `)
+      .in('status', ['waiting', 'active', 'paused'])
+      .order('started_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`Failed to load active rooms: ${error.message}`);
+    }
+
+    if (!data || data.length === 0) {
+      return [];
+    }
+
+    // Retrieve live participant counts
+    const sessionIds = data.map((s: any) => s.id);
+    const { data: partsData } = await (supabase as any)
+      .from('session_participants')
+      .select('session_id, id')
+      .in('session_id', sessionIds);
+
+    const countsMap: Record<string, number> = {};
+    if (partsData) {
+      partsData.forEach((p: any) => {
+        countsMap[p.session_id] = (countsMap[p.session_id] || 0) + 1;
+      });
+    }
+
+    return data.map((item: any) => ({
+      id: item.id,
+      code: item.room_code,
+      quiz_id: item.quiz_id,
+      quiz_title: item.quiz_title || 'Untitled Assessment',
+      teacher_id: item.teacher_id,
+      teacher_name: item.profiles?.full_name || 'Instructor',
+      teacher_email: item.profiles?.email || '',
+      participants_count: countsMap[item.id] || 0,
+      mode: item.mode,
+      status: item.status,
+      started_at: item.started_at || item.created_at,
+    }));
   },
 
   /**
-   * Terminates a live room immediately via emergency administrative kill-switch.
+   * Emergency terminates a live session via admin procedure.
+   */
+  async terminateSession(sessionId: string): Promise<void> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
+    }
+
+    const { error } = await supabase.rpc('admin_terminate_session', {
+      p_session_id: sessionId,
+    });
+
+    if (error) {
+      throw new Error(`Failed to terminate session: ${error.message}`);
+    }
+  },
+
+  /**
+   * Alias for terminateSession returning { success: boolean } for test compatibility.
    */
   async terminateRoom(sessionId: string): Promise<{ success: boolean }> {
-    if (isSupabaseConfigured) {
-      try {
-        const { error } = await supabase.rpc('admin_terminate_session', {
-          p_session_id: sessionId,
-        });
-        if (error) throw error;
-        return { success: true };
-      } catch (err) {
-        console.warn('Remote room termination failed, fallback to local store:', err);
-      }
-    }
-
-    const roomIndex = mockActiveRooms.findIndex((r) => r.id === sessionId);
-    if (roomIndex !== -1) {
-      const room = mockActiveRooms[roomIndex];
-      if (room) {
-        mockActiveRooms.splice(roomIndex, 1);
-
-        await this.logAuditEvent({
-          eventType: 'EMERGENCY_ROOM_KILL',
-          entityName: 'live_sessions',
-          entityId: sessionId,
-          action: 'TERMINATE_SESSION',
-          payload: { room_code: room.code, teacher_id: room.teacher_id },
-        });
-      }
-    }
-
+    await this.terminateSession(sessionId);
     return { success: true };
   },
 
   /**
-   * Queries immutable audit event records.
+   * Retrieves security audit events.
    */
   async getAuditEvents(filter?: {
     eventType?: string;
     search?: string;
     limit?: number;
-    offset?: number;
   }): Promise<AuditEvent[]> {
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase.rpc('get_audit_events', {
-          p_limit: filter?.limit || 50,
-          p_offset: filter?.offset || 0,
-          p_event_type: filter?.eventType || null,
-          p_search: filter?.search || null,
-        });
-        if (!error && data) {
-          return data as unknown as AuditEvent[];
-        }
-      } catch (err) {
-        console.warn('Fallback to local audit events:', err);
-      }
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
     }
 
-    let result = [...mockAuditEvents];
+    let query = supabase.from('audit_events').select('*');
+
     if (filter?.eventType && filter.eventType !== 'all') {
-      result = result.filter((e) => e.event_type === filter.eventType);
+      query = query.eq('event_type', filter.eventType);
     }
-    if (filter?.search) {
-      const q = filter.search.toLowerCase();
-      result = result.filter(
-        (e) =>
-          (e.actor_email && e.actor_email.toLowerCase().includes(q)) ||
-          e.action.toLowerCase().includes(q) ||
-          e.entity_name.toLowerCase().includes(q)
-      );
+    if (filter?.search && filter.search.trim()) {
+      const term = filter.search.trim();
+      query = query.or(`actor_email.ilike.%${term}%,action.ilike.%${term}%,entity_name.ilike.%${term}%`);
     }
-    return result.sort(
-      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
+
+    const limit = filter?.limit || 50;
+    const { data, error } = await query
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      throw new Error(`Failed to load audit events: ${error.message}`);
+    }
+
+    return (data || []).map((row: any) => ({
+      id: row.id,
+      actor_id: row.actor_id,
+      actor_email: row.actor_email,
+      event_type: row.event_type,
+      entity_name: row.entity_name,
+      entity_id: row.entity_id,
+      action: row.action,
+      payload: (row.payload as Record<string, unknown>) || {},
+      ip_address: row.ip_address,
+      user_agent: row.user_agent,
+      created_at: row.created_at,
+    }));
   },
 
   /**
-   * Appends an audit event to the record log.
-   */
-  async logAuditEvent(params: {
-    eventType: string;
-    entityName: string;
-    entityId: string;
-    action: string;
-    payload?: Record<string, unknown>;
-  }): Promise<AuditEvent> {
-    const newEntry: AuditEvent = {
-      id: `aud-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      actor_id: DEMO_USER_ADMIN.id,
-      actor_email: DEMO_USER_ADMIN.email,
-      event_type: params.eventType,
-      entity_name: params.entityName,
-      entity_id: params.entityId,
-      action: params.action,
-      payload: params.payload || {},
-      ip_address: '127.0.0.1',
-      created_at: new Date().toISOString(),
-    };
-
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.rpc('log_audit_event', {
-          p_event_type: params.eventType,
-          p_entity_name: params.entityName,
-          p_entity_id: params.entityId,
-          p_action: params.action,
-          p_payload: (params.payload || {}) as any,
-        });
-      } catch (err) {
-        console.warn('Remote audit logging failed, appended to local store:', err);
-      }
-    }
-
-    mockAuditEvents.unshift(newEntry);
-    return newEntry;
-  },
-
-  /**
-   * Retrieves platform-wide configuration settings.
+   * Retrieves platform settings.
    */
   async getPlatformSettings(): Promise<PlatformSetting[]> {
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase.from('platform_settings').select('*');
-        if (!error && data) {
-          return (data as unknown) as PlatformSetting[];
-        }
-      } catch (err) {
-        console.warn('Fallback to local platform settings:', err);
-      }
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
     }
 
-    return [...mockPlatformSettings];
+    const { data, error } = await supabase
+      .from('platform_settings')
+      .select('*')
+      .order('key', { ascending: true });
+
+    if (error) {
+      throw new Error(`Failed to load platform settings: ${error.message}`);
+    }
+
+    return (data || []).map((row: any) => ({
+      key: row.key,
+      value: row.value,
+      description: row.description,
+      updated_by: row.updated_by,
+      updated_at: row.updated_at,
+    }));
   },
 
   /**
-   * Updates a platform setting.
+   * Updates a platform setting via the admin procedure.
    */
   async updatePlatformSetting(key: string, value: unknown): Promise<{ success: boolean }> {
-    if (isSupabaseConfigured) {
-      try {
-        const { error } = await supabase.rpc('admin_update_platform_setting', {
-          p_key: key,
-          p_value: value as any,
-        });
-        if (error) throw error;
-        return { success: true };
-      } catch (err) {
-        console.warn('Remote setting update failed, fallback to local store:', err);
-      }
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
     }
 
-    const setting = mockPlatformSettings.find((s) => s.key === key);
-    if (setting) {
-      setting.value = value;
-      setting.updated_at = new Date().toISOString();
-    } else {
-      mockPlatformSettings.push({
-        key,
-        value,
-        updated_at: new Date().toISOString(),
-      });
-    }
-
-    await this.logAuditEvent({
-      eventType: 'PLATFORM_SETTING_CHANGE',
-      entityName: 'platform_settings',
-      entityId: key,
-      action: 'UPDATE_SETTING',
-      payload: { key, value },
+    const { error } = await supabase.rpc('admin_update_platform_setting', {
+      p_key: key,
+      p_value: JSON.stringify(value),
     });
 
+    if (error) {
+      throw new Error(`Failed to update setting: ${error.message}`);
+    }
+
     return { success: true };
-  },
-
-  /**
-   * Helper to expose memory store for testing.
-   */
-  _getMemoryStore() {
-    return {
-      users: mockUsers,
-      auditEvents: mockAuditEvents,
-      platformSettings: mockPlatformSettings,
-      activeRooms: mockActiveRooms,
-    };
-  },
-
-  /**
-   * Helper to reset memory store for test isolation.
-   */
-  _resetMemoryStore() {
-    mockUsers = [
-      {
-        id: DEMO_USER_TEACHER.id,
-        email: DEMO_USER_TEACHER.email,
-        full_name: DEMO_USER_TEACHER.full_name,
-        role: 'teacher',
-        school_or_institution: DEMO_USER_TEACHER.school_or_institution,
-        is_suspended: false,
-        created_at: DEMO_USER_TEACHER.created_at,
-        updated_at: DEMO_USER_TEACHER.updated_at,
-      },
-      {
-        id: DEMO_USER_STUDENT.id,
-        email: DEMO_USER_STUDENT.email,
-        full_name: DEMO_USER_STUDENT.full_name,
-        role: 'student',
-        school_or_institution: DEMO_USER_STUDENT.school_or_institution,
-        is_suspended: false,
-        created_at: DEMO_USER_STUDENT.created_at,
-        updated_at: DEMO_USER_STUDENT.updated_at,
-      },
-      {
-        id: DEMO_USER_ADMIN.id,
-        email: DEMO_USER_ADMIN.email,
-        full_name: DEMO_USER_ADMIN.full_name,
-        role: 'admin',
-        school_or_institution: DEMO_USER_ADMIN.school_or_institution,
-        is_suspended: false,
-        created_at: DEMO_USER_ADMIN.created_at,
-        updated_at: DEMO_USER_ADMIN.updated_at,
-      },
-    ];
-    mockAuditEvents = [];
   },
 };

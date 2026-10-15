@@ -1,12 +1,12 @@
-import { Quiz, QuestionBank, LiveSession, Result, UserProfile, ClassGroup } from '../types';
+import { Quiz, QuestionBank, UserProfile, ClassGroup, Result } from '../../src/types';
 
 /**
- * ⚠️ DEMONSTRATION DATA NOTICE:
- * The records below serve strictly as preview and fallback data for development,
- * initial UI presentation, and testing before Supabase database records are linked.
+ * Unit Test Fixtures
+ * Exclusively for pure algorithmic testing (grading engine calculations, schema validators).
+ * These fixtures are NOT part of the application runtime and are never used as production fallbacks.
  */
 
-export const DEMO_USER_TEACHER: UserProfile = {
+export const TEST_USER_TEACHER: UserProfile = {
   id: 'usr-teach-001',
   email: 'teacher@quizsphere.edu',
   full_name: 'Dr. Sarah Mitchell',
@@ -16,7 +16,7 @@ export const DEMO_USER_TEACHER: UserProfile = {
   updated_at: '2026-10-10T12:00:00Z',
 };
 
-export const DEMO_USER_STUDENT: UserProfile = {
+export const TEST_USER_STUDENT: UserProfile = {
   id: 'usr-stud-002',
   email: 'alex.rivera@student.edu',
   full_name: 'Alex Rivera',
@@ -26,7 +26,7 @@ export const DEMO_USER_STUDENT: UserProfile = {
   updated_at: '2026-10-12T14:15:00Z',
 };
 
-export const DEMO_USER_ADMIN: UserProfile = {
+export const TEST_USER_ADMIN: UserProfile = {
   id: 'usr-adm-003',
   email: 'admin@quizsphere.edu',
   full_name: 'System Administrator',
@@ -36,7 +36,7 @@ export const DEMO_USER_ADMIN: UserProfile = {
   updated_at: '2026-10-01T00:00:00Z',
 };
 
-export const DEMO_CLASSES: ClassGroup[] = [
+export const TEST_CLASSES: ClassGroup[] = [
   {
     id: 'cls-101',
     teacher_id: 'usr-teach-001',
@@ -59,7 +59,7 @@ export const DEMO_CLASSES: ClassGroup[] = [
   },
 ];
 
-export const DEMO_QUIZZES: Quiz[] = [
+export const TEST_QUIZZES: Quiz[] = [
   {
     id: 'qz-001',
     teacher_id: 'usr-teach-001',
@@ -178,34 +178,9 @@ export const DEMO_QUIZZES: Quiz[] = [
       },
     ],
   },
-  {
-    id: 'qz-002',
-    teacher_id: 'usr-teach-001',
-    class_id: 'cls-102',
-    title: 'Thermodynamics & Reaction Kinetics',
-    description: 'Enthalpy, Gibbs free energy calculations, and activation energy barriers.',
-    topic: 'Physical Chemistry',
-    difficulty: 'hard',
-    is_published: false,
-    is_archived: false,
-    time_limit_minutes: 30,
-    attempt_limit: 1,
-    passing_score: 65.0,
-    allow_previous_editing: true,
-    feedback_release: 'post_exam',
-    settings: {
-      shuffle_questions: true,
-      shuffle_options: true,
-      allow_partial_credit: true,
-      enable_negative_marking: false,
-    },
-    created_at: '2026-10-05T09:00:00Z',
-    updated_at: '2026-10-11T11:00:00Z',
-    questions: [],
-  },
 ];
 
-export const DEMO_QUESTION_BANKS: QuestionBank[] = [
+export const TEST_QUESTION_BANKS: QuestionBank[] = [
   {
     id: 'bnk-001',
     teacher_id: 'usr-teach-001',
@@ -218,39 +193,9 @@ export const DEMO_QUESTION_BANKS: QuestionBank[] = [
     created_at: '2026-09-10T11:00:00Z',
     updated_at: '2026-10-08T15:30:00Z',
   },
-  {
-    id: 'bnk-002',
-    teacher_id: 'usr-teach-001',
-    name: 'Chemical Equilibrium & Acid-Base Reactions',
-    subject: 'Chemistry',
-    topic: 'Equilibrium',
-    difficulty: 'hard',
-    description: 'Algorithmic calculation questions with Le Chatelier and buffer calculations.',
-    question_count: 35,
-    created_at: '2026-09-15T09:15:00Z',
-    updated_at: '2026-10-09T18:00:00Z',
-  },
 ];
 
-export const DEMO_LIVE_SESSION: LiveSession = {
-  id: 'ses-live-777',
-  room_code: 'BIO99',
-  teacher_id: 'usr-teach-001',
-  quiz_id: 'qz-001',
-  quiz_title: 'Cellular Respiration & Krebs Cycle Mastery',
-  class_id: 'cls-101',
-  mode: 'student_paced',
-  status: 'active',
-  current_question_index: 0,
-  allow_guest_join: true,
-  require_waiting_room: false,
-  is_locked: false,
-  total_participants: 24,
-  started_at: '2026-10-13T12:00:00Z',
-  created_at: '2026-10-13T11:55:00Z',
-};
-
-export const DEMO_STUDENT_RESULT: Result = {
+export const TEST_STUDENT_RESULT: Result = {
   id: 'res-888',
   attempt_id: 'att-555',
   total_score: 9.0,
@@ -265,3 +210,12 @@ export const DEMO_STUDENT_RESULT: Result = {
   released_at: '2026-10-13T12:25:00Z',
   created_at: '2026-10-13T12:22:00Z',
 };
+
+// Aliases for test backward-compatibility
+export const DEMO_USER_TEACHER = TEST_USER_TEACHER;
+export const DEMO_USER_STUDENT = TEST_USER_STUDENT;
+export const DEMO_USER_ADMIN = TEST_USER_ADMIN;
+export const DEMO_QUIZZES = TEST_QUIZZES;
+export const DEMO_CLASSES = TEST_CLASSES;
+export const DEMO_QUESTION_BANKS = TEST_QUESTION_BANKS;
+export const DEMO_STUDENT_RESULT = TEST_STUDENT_RESULT;

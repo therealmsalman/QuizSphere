@@ -48,7 +48,6 @@ export const storageService = {
    * Cleans file names to prevent directory traversal or script injection.
    */
   sanitizeFileName(fileName: string): string {
-    // Strip directories and unwanted characters
     const cleanBase = fileName
       .replace(/^.*[\\/]/, '')
       .replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -62,54 +61,39 @@ export const storageService = {
    */
   async uploadQuizImage(
     file: File,
-    userId: string = 'usr-generic'
+    userId: string
   ): Promise<StorageUploadResult> {
     const validation = this.validateImageFile(file);
     if (!validation.isValid) {
       throw new Error(validation.error);
     }
 
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
+    }
+
     const safeName = this.sanitizeFileName(file.name);
     const storagePath = `${userId}/${safeName}`;
 
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase.storage
-          .from('quiz-assets')
-          .upload(storagePath, file, {
-            cacheControl: '3600',
-            upsert: false,
-            contentType: file.type,
-          });
+    const { data, error } = await supabase.storage
+      .from('quiz-assets')
+      .upload(storagePath, file, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: file.type,
+      });
 
-        if (error) {
-          throw new Error(`Supabase Storage upload failed: ${error.message}`);
-        }
-
-        const { data: publicUrlData } = supabase.storage
-          .from('quiz-assets')
-          .getPublicUrl(data.path);
-
-        return {
-          path: data.path,
-          publicUrl: publicUrlData.publicUrl,
-          sizeBytes: file.size,
-          mimeType: file.type,
-        };
-      } catch (err: unknown) {
-        console.warn('Storage upload encountered error, falling back to mock asset:', err);
-      }
+    if (error) {
+      throw new Error(`Storage upload failed: ${error.message}`);
     }
 
-    // Offline / Mock fallback mode: Use URL.createObjectURL or simulated preview
-    const previewUrl =
-      typeof URL !== 'undefined' && URL.createObjectURL
-        ? URL.createObjectURL(file)
-        : `https://images.unsplash.com/photo-1579154204601-01588f351e67?auto=format&fit=crop&w=800&q=80`;
+    const { data: publicUrlData } = supabase.storage
+      .from('quiz-assets')
+      .getPublicUrl(data.path);
 
     return {
-      path: `mock-assets/${storagePath}`,
-      publicUrl: previewUrl,
+      path: data.path,
+      publicUrl: publicUrlData.publicUrl,
       sizeBytes: file.size,
       mimeType: file.type,
     };
@@ -119,19 +103,17 @@ export const storageService = {
    * Deletes an uploaded image from storage.
    */
   async deleteQuizImage(storagePath: string): Promise<{ success: boolean }> {
-    if (isSupabaseConfigured) {
-      try {
-        const { error } = await supabase.storage
-          .from('quiz-assets')
-          .remove([storagePath]);
-
-        if (error) throw error;
-        return { success: true };
-      } catch (err) {
-        console.warn('Remote file deletion failed:', err);
-      }
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
     }
 
+    const { error } = await supabase.storage
+      .from('quiz-assets')
+      .remove([storagePath]);
+
+    if (error) {
+      throw new Error(`Failed to delete image: ${error.message}`);
+    }
     return { success: true };
   },
 };
