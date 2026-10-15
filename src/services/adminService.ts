@@ -306,22 +306,9 @@ export const adminService = {
       throw new Error('Supabase client is not configured.');
     }
 
-    const { data, error } = await (supabase as any)
+    const { data, error } = await supabase
       .from('live_sessions')
-      .select(`
-        id,
-        room_code,
-        quiz_id,
-        quiz_title,
-        teacher_id,
-        mode,
-        status,
-        started_at,
-        profiles:teacher_id (
-          full_name,
-          email
-        )
-      `)
+      .select('id, room_code, quiz_id, teacher_id, mode, status, started_at, created_at')
       .in('status', ['waiting', 'active', 'paused'])
       .order('started_at', { ascending: false });
 
@@ -333,33 +320,50 @@ export const adminService = {
       return [];
     }
 
-    // Retrieve live participant counts
-    const sessionIds = data.map((s: any) => s.id);
-    const { data: partsData } = await (supabase as any)
-      .from('session_participants')
-      .select('session_id, id')
-      .in('session_id', sessionIds);
+    // The schema stores these as separate quizzes, profiles, and participants tables.
+    // Avoid selecting denormalized columns or relationships that do not exist in live_sessions.
+    const sessionIds = data.map((session) => session.id);
+    const quizIds = [...new Set(data.map((session) => session.quiz_id))];
+    const teacherIds = [...new Set(data.map((session) => session.teacher_id))];
+    const [partsResult, quizzesResult, teachersResult] = await Promise.all([
+      supabase.from('participants').select('session_id, id').in('session_id', sessionIds),
+      supabase.from('quizzes').select('id, title').in('id', quizIds),
+      supabase.from('profiles').select('id, full_name, email').in('id', teacherIds),
+    ]);
 
-    const countsMap: Record<string, number> = {};
-    if (partsData) {
-      partsData.forEach((p: any) => {
-        countsMap[p.session_id] = (countsMap[p.session_id] || 0) + 1;
-      });
+    if (partsResult.error) {
+      throw new Error(`Failed to load room participants: ${partsResult.error.message}`);
+    }
+    if (quizzesResult.error) {
+      throw new Error(`Failed to load room assessments: ${quizzesResult.error.message}`);
+    }
+    if (teachersResult.error) {
+      throw new Error(`Failed to load room instructors: ${teachersResult.error.message}`);
     }
 
-    return data.map((item: any) => ({
+    const countsMap: Record<string, number> = {};
+    partsResult.data.forEach((participant) => {
+      countsMap[participant.session_id] = (countsMap[participant.session_id] || 0) + 1;
+    });
+    const quizTitles = new Map(quizzesResult.data.map((quiz) => [quiz.id, quiz.title]));
+    const teachers = new Map(teachersResult.data.map((teacher) => [teacher.id, teacher]));
+
+    return data.map((item) => {
+      const teacher = teachers.get(item.teacher_id);
+      return {
       id: item.id,
       code: item.room_code,
       quiz_id: item.quiz_id,
-      quiz_title: item.quiz_title || 'Untitled Assessment',
+      quiz_title: quizTitles.get(item.quiz_id) || 'Untitled Assessment',
       teacher_id: item.teacher_id,
-      teacher_name: item.profiles?.full_name || 'Instructor',
-      teacher_email: item.profiles?.email || '',
+      teacher_name: teacher?.full_name || 'Instructor',
+      teacher_email: teacher?.email || '',
       participants_count: countsMap[item.id] || 0,
       mode: item.mode,
       status: item.status,
       started_at: item.started_at || item.created_at,
-    }));
+      };
+    });
   },
 
   /**
