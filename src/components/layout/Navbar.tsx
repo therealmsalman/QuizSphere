@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Sparkles, Menu, X, GraduationCap, LogIn, LogOut } from 'lucide-react';
+import { Menu, X, GraduationCap, LogIn, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ThemeToggle } from '../common/ThemeToggle';
 import { Button } from '../common/Button';
 import { Badge } from '../common/Badge';
 import { InstallAppButton } from '../common/InstallAppButton';
+import { BrandMark } from '../common/BrandMark';
 
 export const Navbar: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -30,8 +31,8 @@ export const Navbar: React.FC = () => {
         <div className="flex items-center justify-between h-16">
           {/* Brand Logo */}
           <Link to="/" className="flex items-center gap-2.5 group">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-brand-600 to-teal-400 text-white flex items-center justify-center shadow-md shadow-brand-500/20 group-hover:scale-105 transition-transform">
-              <Sparkles className="h-5 w-5" />
+            <div className="h-10 w-10 rounded-xl border border-navy-200 bg-white p-0.5 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform dark:border-navy-700">
+              <BrandMark className="h-full w-full rounded-lg" />
             </div>
             <div>
               <span className="text-xl font-bold tracking-tight text-navy-950 dark:text-white">

@@ -23,6 +23,7 @@
 | **Stage 7** | Complete Mock Data Removal & Authentic 3-Role Authentication with Zero-Trust Admin Setup | 🟢 Completed | ✅ Verified (126 tests passing across 15 test files, clean `tsc -b && vite build`, `src/lib/mockData.ts` permanently deleted, 3-role registration, master setup key & token-based admin invitations, authentic empty states across all views) |
 | **Stage 8** | UI polish, installable PWA, and current-checkout verification | 🟢 Completed | ✅ Verified (production build and all 126 unit tests pass; installable web manifest, app icons, service worker shell caching, and install prompt added) |
 | **Stage 9** | Android and narrow-screen usability pass | 🟢 Implemented | Responsive navigation, exam controls, form sizing, safe areas, and mobile modal behavior updated; browser device verification awaits Playwright Chromium. |
+| **Stage 10** | QuizSphere visual identity and Android icon refresh | 🟢 Implemented | New generated navy/teal assessment-orbit logo is wired into application branding and raster launcher icons. |
 
 *Legend: ⚪ Pending | 🟡 In Progress / Next Up | 🟢 Completed | 🔴 Blocked*
 
@@ -234,7 +235,7 @@
 
 ### Stage 8: UI polish, installable PWA, and current-checkout verification
 - [x] Rechecked the current repository rather than relying on older status claims: production build and all 126 existing unit tests pass.
-- [x] Replaced default Vite branding with QuizSphere SVG favicon and app icon; added web app manifest, theme metadata, and Apple home-screen metadata.
+- [x] Replaced default Vite branding with QuizSphere favicon and app icon; added web app manifest, theme metadata, and Apple home-screen metadata.
 - [x] Added a root-scoped service worker that provides the app shell and caches same-origin static assets while excluding API requests and assessment data.
 - [x] Added a browser-aware Install app action when the browser exposes its install prompt; added secure-origin/iOS install instructions.
 - [x] Improved landing-page language and role-aware navigation, accessibility focus states, reduced-motion handling, and consistent surface styling.
@@ -249,6 +250,11 @@
 - [x] Made the question type picker tap-driven instead of hover-only, improved narrow form grids, and refreshed Android install guidance.
 - [x] Added a narrow Android viewport smoke test to the E2E suite.
 - [ ] E2E device-width check awaits a local Playwright Chromium installation.
+
+### Stage 10: QuizSphere visual identity and Android icon refresh
+- [x] Generated and reviewed a transparent, minimal QuizSphere assessment-orbit mark.
+- [x] Replaced the decorative star mark in the navigation, footer, login, registration, and password recovery headers.
+- [x] Created 192px, 512px, and Android maskable 512px launcher icons and wired them into the PWA manifest, browser favicon, Apple touch icon, and service-worker shell.
 
 ---
 
@@ -266,6 +272,6 @@
 ## Current Blockers / Open Items
 - Browser E2E execution requires installing the Playwright Chromium browser on the development machine. The E2E run stopped before test execution because that browser binary is absent; the test cases were refreshed for current authentication and PWA behavior.
 - The app shell can reopen offline, but server-backed authentication, live room participation, and assessment records still require network access.
-- Current verification: production build passes without chunk-size warnings; 126/126 unit tests pass.
+- Current verification: production build passes without chunk-size warnings; 127/127 unit tests pass.
 
 

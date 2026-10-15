@@ -1,5 +1,13 @@
-const CACHE_NAME = 'quizsphere-shell-v1';
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/pwa-icon.svg', '/pwa-192.png', '/pwa-512.png', '/favicon.svg'];
+const CACHE_NAME = 'quizsphere-shell-v2';
+const APP_SHELL = [
+  '/',
+  '/index.html',
+  '/manifest.webmanifest',
+  '/quizsphere-brand-mark.png',
+  '/quizsphere-app-192.png',
+  '/quizsphere-app-512.png',
+  '/quizsphere-app-maskable-512.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));

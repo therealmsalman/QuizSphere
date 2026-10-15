@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, Mail, ArrowLeft, Send, CheckCircle2 } from 'lucide-react';
+import { Mail, ArrowLeft, Send, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { Card, CardContent } from '../../components/common/Card';
+import { BrandMark } from '../../components/common/BrandMark';
 
 export const ForgotPasswordPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -31,8 +32,8 @@ export const ForgotPasswordPage: React.FC = () => {
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
           <Link to="/" className="inline-flex items-center gap-2">
-            <div className="h-10 w-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-md">
-              <Sparkles className="h-5 w-5" />
+            <div className="h-10 w-10 rounded-xl border border-navy-200 bg-white p-0.5 flex items-center justify-center shadow-sm dark:border-navy-700">
+              <BrandMark className="h-full w-full rounded-lg" />
             </div>
             <span className="text-2xl font-bold tracking-tight text-navy-950 dark:text-white">
               Quiz<span className="text-brand-600 dark:text-brand-400">Sphere</span>

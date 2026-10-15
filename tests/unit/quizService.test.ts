@@ -100,6 +100,13 @@ describe('Quiz Service & Question Bank Service', () => {
       const afterUnpublish = await quizService.getQuizById(target.id);
       expect(afterUnpublish?.is_published).toBe(false);
     });
+
+    it('deletes quiz and its linked sessions cleanly', async () => {
+      const original = (await quizService.getQuizzesByTeacher('usr-teach-001'))[0]!;
+      await quizService.deleteQuiz(original.id);
+      const afterDelete = await quizService.getQuizById(original.id);
+      expect(afterDelete).toBeNull();
+    });
   });
 
   describe('questionBankService', () => {

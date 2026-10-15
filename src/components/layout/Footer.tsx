@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, Shield } from 'lucide-react';
+import { Shield } from 'lucide-react';
+import { BrandMark } from '../common/BrandMark';
 
 export const Footer: React.FC = () => {
   return (
@@ -10,8 +11,8 @@ export const Footer: React.FC = () => {
           {/* Brand info */}
           <div className="space-y-4 md:col-span-2">
             <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-lg bg-brand-600 text-white flex items-center justify-center">
-                <Sparkles className="h-4 w-4" />
+              <div className="h-9 w-9 rounded-lg border border-navy-200 bg-white p-0.5 flex items-center justify-center">
+                <BrandMark className="h-full w-full rounded-md" />
               </div>
               <span className="text-lg font-bold text-white tracking-tight">QuizSphere</span>
             </div>
