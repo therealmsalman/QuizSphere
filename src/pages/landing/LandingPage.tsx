@@ -169,7 +169,7 @@ export const LandingPage: React.FC = () => {
       {/* Feature Matrix */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
         <div className="p-5 sm:p-12 rounded-3xl bg-navy-900 text-white relative overflow-hidden">
-          <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
+          <div className="relative z-10 mx-auto max-w-3xl">
             <div className="space-y-6">
               <Badge variant="teal">Integrity by Design</Badge>
               <h2 className="text-2xl sm:text-4xl font-bold tracking-tight">
@@ -199,23 +199,6 @@ export const LandingPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="bg-navy-950/70 p-6 rounded-2xl border border-navy-800 font-mono text-xs text-navy-300 space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-navy-800 text-navy-400">
-                <span>POSTGRESQL GRADING RPC</span>
-                <span className="text-teal-400">SECURITY DEFINER</span>
-              </div>
-              <div className="space-y-1 text-navy-400">
-                <p className="text-brand-400">SELECT * FROM submit_student_answer(</p>
-                <p className="pl-4">p_session_id =&gt; 'ses-live-777',</p>
-                <p className="pl-4">p_participant_id =&gt; 'usr-stud-002',</p>
-                <p className="pl-4">p_question_id =&gt; 'q-101',</p>
-                <p className="pl-4">p_selected_option_id =&gt; 'opt-101b'</p>
-                <p className="text-brand-400">);</p>
-              </div>
-              <div className="pt-2 border-t border-navy-800/80 text-teal-300">
-                <span>-- Official marks computed &amp; recorded on server</span>
-              </div>
-            </div>
           </div>
         </div>
       </section>
