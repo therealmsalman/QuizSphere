@@ -19,7 +19,7 @@ import { Card, CardContent } from '../../components/common/Card';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { Question, LiveSession, Participant, Attempt, Result } from '../../types';
-import { sessionService, JoinSessionResponse } from '../../services/sessionService';
+import { sessionService, JoinSessionResponse, StudentAnswerPayload } from '../../services/sessionService';
 
 export const ExaminationPage: React.FC = () => {
   const location = useLocation();
@@ -97,7 +97,9 @@ export const ExaminationPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionResult, setSubmissionResult] = useState<Result | null>(null);
 
-  const autosaveDebounceRef = useRef<NodeJS.Timeout | null>(null);
+  const autosaveDebounceRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const queuedAnswerPayloadsRef = useRef<Map<string, StudentAnswerPayload>>(new Map());
+  const activeAnswerWritesRef = useRef<Map<string, Promise<void>>>(new Map());
 
   // Browser back is also the Android hardware-back action in mobile browsers.
   // Catch the history pop before React Router processes it, then ask whether
@@ -131,6 +133,54 @@ export const ExaminationPage: React.FC = () => {
     return () => window.removeEventListener('popstate', guardExamBackNavigation, true);
   }, [attempt.status, submissionResult]);
 
+  async function persistQueuedAnswer(questionId: string): Promise<void> {
+    const activeWrite = activeAnswerWritesRef.current.get(questionId);
+    if (activeWrite) {
+      await activeWrite;
+      if (queuedAnswerPayloadsRef.current.has(questionId)) {
+        await persistQueuedAnswer(questionId);
+      }
+      return;
+    }
+
+    const payload = queuedAnswerPayloadsRef.current.get(questionId);
+    if (!payload) return;
+
+    const write = sessionService.autosaveAnswer(attempt.id, questionId, payload).then(() => {
+      if (queuedAnswerPayloadsRef.current.get(questionId) === payload) {
+        queuedAnswerPayloadsRef.current.delete(questionId);
+      }
+      setAutosaveIndicator(queuedAnswerPayloadsRef.current.size > 0 ? 'saving' : 'saved');
+    });
+    activeAnswerWritesRef.current.set(questionId, write);
+    try {
+      await write;
+    } catch (error) {
+      setAutosaveIndicator('error');
+      throw error;
+    } finally {
+      if (activeAnswerWritesRef.current.get(questionId) === write) {
+        activeAnswerWritesRef.current.delete(questionId);
+      }
+    }
+
+    if (queuedAnswerPayloadsRef.current.has(questionId)) {
+      await persistQueuedAnswer(questionId);
+    }
+  }
+
+  async function flushPendingAnswers(): Promise<void> {
+    autosaveDebounceRef.current.forEach((timer) => clearTimeout(timer));
+    autosaveDebounceRef.current.clear();
+    await Promise.all([...queuedAnswerPayloadsRef.current.keys()].map(persistQueuedAnswer));
+    await Promise.all(activeAnswerWritesRef.current.values());
+  }
+
+  useEffect(() => () => {
+    autosaveDebounceRef.current.forEach((timer) => clearTimeout(timer));
+    autosaveDebounceRef.current.clear();
+  }, []);
+
   // A post-exam or teacher-triggered release can happen after this student
   // submits. Refresh the result record so the completed screen updates without
   // requiring the student to leave and rejoin.
@@ -139,7 +189,9 @@ export const ExaminationPage: React.FC = () => {
 
     let isCurrent = true;
     const refreshReleasedResult = async () => {
-      const refreshed = await sessionService.getResultByAttemptId(attempt.id).catch(() => null);
+      const refreshed = await sessionService
+        .getReleasedResultForParticipant(attempt.id, participant.id)
+        .catch(() => null);
       if (isCurrent && refreshed?.is_released_to_student) {
         setSubmissionResult(refreshed);
       }
@@ -151,7 +203,7 @@ export const ExaminationPage: React.FC = () => {
       isCurrent = false;
       clearInterval(interval);
     };
-  }, [attempt.id, submissionResult]);
+  }, [attempt.id, participant.id, submissionResult]);
 
   // 1. Polling for waiting room status & teacher question stepping
   useEffect(() => {
@@ -203,6 +255,7 @@ export const ExaminationPage: React.FC = () => {
     if (isSubmitting || submissionResult) return;
     setIsSubmitting(true);
     try {
+      await flushPendingAnswers();
       const res = await sessionService.submitAttempt(attempt.id);
       setSubmissionResult(res);
     } catch {
@@ -218,47 +271,53 @@ export const ExaminationPage: React.FC = () => {
       setAutosaveIndicator('saving');
 
       // Local storage backup for refresh resilience
-      localStorage.setItem(`quizsphere-answers-${session.room_code}`, JSON.stringify(selectedAnswers));
-      localStorage.setItem(`quizsphere-flagged-${session.room_code}`, JSON.stringify(flaggedQuestions));
+      localStorage.setItem(
+        `quizsphere-answers-${session.room_code}`,
+        JSON.stringify({ ...selectedAnswers, [questionId]: answerVal })
+      );
+      localStorage.setItem(
+        `quizsphere-flagged-${session.room_code}`,
+        JSON.stringify({ ...flaggedQuestions, [questionId]: isFlagged })
+      );
 
-      if (autosaveDebounceRef.current) {
-        clearTimeout(autosaveDebounceRef.current);
-      }
+      const question = questions.find((item) => item.id === questionId);
+      if (!question) return;
 
-      autosaveDebounceRef.current = setTimeout(async () => {
-        try {
-          const question = questions.find((item) => item.id === questionId);
-          const isChoiceQuestion = Boolean(question && [
-            'single_choice',
-            'multiple_select',
-            'true_false',
-            'image_based',
-            'clinical_case',
-          ].includes(question.type));
-          const isNumericQuestion = question?.type === 'numeric';
-          const textValue = typeof answerVal === 'string' ? answerVal : undefined;
-          const parsedNumber = isNumericQuestion && textValue?.trim()
-            ? Number(textValue.trim())
-            : undefined;
+      const isChoiceQuestion = [
+        'single_choice',
+        'multiple_select',
+        'true_false',
+        'image_based',
+        'clinical_case',
+      ].includes(question.type);
+      const textValue = typeof answerVal === 'string' ? answerVal : undefined;
+      const parsedNumber = question.type === 'numeric' && textValue?.trim()
+        ? Number(textValue.trim())
+        : undefined;
+      const payload: StudentAnswerPayload = {
+        selected_option_ids: isChoiceQuestion
+          ? Array.isArray(answerVal) ? answerVal : textValue ? [textValue] : []
+          : [],
+        text_response: ['short_answer', 'fill_in_the_blank'].includes(question.type)
+          ? textValue
+          : undefined,
+        numeric_response: parsedNumber !== undefined && Number.isFinite(parsedNumber)
+          ? parsedNumber
+          : undefined,
+        is_flagged_for_review: isFlagged,
+      };
+      queuedAnswerPayloadsRef.current.set(questionId, payload);
 
-          await sessionService.autosaveAnswer(attempt.id, questionId, {
-            selected_option_ids: isChoiceQuestion
-              ? Array.isArray(answerVal) ? answerVal : textValue ? [textValue] : []
-              : [],
-            text_response: question && ['short_answer', 'fill_in_the_blank'].includes(question.type)
-              ? textValue
-              : undefined,
-            numeric_response: parsedNumber !== undefined && Number.isFinite(parsedNumber)
-              ? parsedNumber
-              : undefined,
-            is_flagged_for_review: isFlagged,
-          });
-          setAutosaveIndicator('saved');
-        } catch (err) {
-          console.warn('[ExamArena] Autosave network fallback error:', err);
-          setAutosaveIndicator('saved'); // Local storage secured
-        }
+      const existingTimer = autosaveDebounceRef.current.get(questionId);
+      if (existingTimer) clearTimeout(existingTimer);
+
+      const timer = setTimeout(() => {
+        autosaveDebounceRef.current.delete(questionId);
+        void persistQueuedAnswer(questionId).catch((err: unknown) => {
+          console.warn('[ExamArena] Autosave failed; the answer remains queued for retry:', err);
+        });
       }, 800);
+      autosaveDebounceRef.current.set(questionId, timer);
     },
     [attempt.id, session.room_code, selectedAnswers, flaggedQuestions, questions]
   );
@@ -296,6 +355,7 @@ export const ExaminationPage: React.FC = () => {
   const handleSubmit = async () => {
     setIsSubmitting(true);
     try {
+      await flushPendingAnswers();
       const res = await sessionService.submitAttempt(attempt.id);
       setAttempt((prev) => ({ ...prev, status: 'submitted' }));
       localStorage.removeItem(`quizsphere-answers-${session.room_code}`);
@@ -483,6 +543,11 @@ export const ExaminationPage: React.FC = () => {
                 <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Autosaved
+                </span>
+              ) : autosaveIndicator === 'error' ? (
+                <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  Save pending — will retry on submit
                 </span>
               ) : (
                 <span className="flex items-center gap-1 text-brand-600 dark:text-brand-400 font-medium">

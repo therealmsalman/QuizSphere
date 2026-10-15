@@ -3,6 +3,7 @@
 *Last Updated: 2026-10-15*
 
 ## Latest Fix
+- Fixed option-answer autosaving to use question type instead of parsing option UUIDs as numbers; isolated debounce by question and flushes queued answers before grading. Added functional immediate, post-session, and manual result-release modes plus a participant-scoped released-result RPC in migration `20261015000012`.
 - Added an in-progress exam history guard so Android and browser back ask before leaving; cancel keeps the student in the exam, and submitted attempts no longer show the guard.
 - Serialized quiz editor autosaves so overlapping database writes cannot race an imported multi-question bank with an older partial draft.
 - New quiz drafts now start empty instead of pre-saving a sample question that conflicts with imported question order; save failures display the database error to make recovery clear.

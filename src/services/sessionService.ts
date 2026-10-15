@@ -690,4 +690,34 @@ export const sessionService = {
 
     return typeof data === 'number' ? data : 0;
   },
+
+  /** Fetch a result after release using the student's private attempt and participant IDs. */
+  async getReleasedResultForParticipant(attemptId: string, participantId: string): Promise<Result | null> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
+    }
+
+    const { data, error } = await supabase.rpc('get_released_attempt_result', {
+      p_attempt_id: attemptId,
+      p_participant_id: participantId,
+    });
+    if (error || !data) return null;
+
+    const raw = data as Record<string, unknown>;
+    return {
+      id: raw.id as string,
+      attempt_id: raw.attempt_id as string,
+      total_score: Number(raw.total_score) || 0,
+      max_possible_score: Number(raw.max_possible_score) || 0,
+      percentage: Number(raw.percentage) || 0,
+      correct_count: Number(raw.correct_count) || 0,
+      incorrect_count: Number(raw.incorrect_count) || 0,
+      partial_count: Number(raw.partial_count) || 0,
+      unanswered_count: Number(raw.unanswered_count) || 0,
+      passed: Boolean(raw.passed),
+      is_released_to_student: Boolean(raw.is_released_to_student),
+      released_at: (raw.released_at as string | null) ?? undefined,
+      created_at: raw.created_at as string,
+    };
+  },
 };
