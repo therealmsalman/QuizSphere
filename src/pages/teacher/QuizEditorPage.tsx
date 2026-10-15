@@ -52,7 +52,8 @@ export const QuizEditorPage: React.FC = () => {
   const teacherId = profile?.id || '';
 
   // Quiz Metadata State
-  const [quizId, setQuizId] = useState<string>(id && id !== 'new' ? id : `qz-temp-${Date.now()}`);
+  const [quizId, setQuizId] = useState<string>(() => id && id !== 'new' ? id : `qz-temp-${Date.now()}`);
+  const quizIdRef = useRef(quizId);
   const [title, setTitle] = useState('New Comprehensive Assessment');
   const [description, setDescription] = useState('');
   const [topic, setTopic] = useState('General');
@@ -100,6 +101,7 @@ export const QuizEditorPage: React.FC = () => {
       if (id && id !== 'new') {
         const found = await quizService.getQuizById(id);
         if (found && isMounted) {
+          quizIdRef.current = found.id;
           setQuizId(found.id);
           setTitle(found.title);
           setDescription(found.description || '');
@@ -159,8 +161,16 @@ export const QuizEditorPage: React.FC = () => {
     async (publishStatus?: boolean) => {
       setSaveStatus('saving');
       try {
+        // Reserve one persistent ID before awaiting network work so overlapping autosaves
+        // cannot each create a separate quiz from the same temporary editor ID.
+        if (!quizIdRef.current || quizIdRef.current.startsWith('qz-temp-') || quizIdRef.current.startsWith('new-')) {
+          quizIdRef.current = crypto.randomUUID();
+        }
+        const persistentQuizId = quizIdRef.current;
+        setQuizId(persistentQuizId);
+
         const quizPayload: Partial<Quiz> = {
-          id: quizId,
+          id: persistentQuizId,
           teacher_id: teacherId,
           title: title.trim() || 'Untitled Assessment',
           description,
@@ -193,7 +203,6 @@ export const QuizEditorPage: React.FC = () => {
       }
     },
     [
-      quizId,
       teacherId,
       title,
       description,
