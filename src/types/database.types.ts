@@ -793,6 +793,13 @@ export interface Database {
         };
         Returns: Json;
       };
+      get_released_attempt_review: {
+        Args: {
+          p_attempt_id: string;
+          p_participant_id: string;
+        };
+        Returns: Json;
+      };
       get_session_analytics: {
         Args: {
           p_session_id: string;

@@ -279,6 +279,7 @@
 ---
 
 ## Current Blockers / Open Items
+- Student end-of-exam scorecard now includes total marks, percentage, pass status, and released question-level correctness/earned marks/submitted responses. A participant-scoped, release-gated RPC migration (`20261015000014_released_attempt_question_review.sql`) supplies only the student's own review and excludes answer keys.
 - Quiz shuffle settings now reach the student join flow; question order is deterministic per session (including teacher-paced controls), and option order is deterministic per attempt. Migration `20261015000013_expose_shuffle_settings_on_join.sql` exposes only the two non-sensitive flags through the join RPC.
 - Active exam browser-back protection now traps Android/browser back navigation and displays an in-app confirmation; cancel continues the exam and leave returns to `/join`.
 - Browser E2E execution requires installing the Playwright Chromium browser on the development machine. The E2E run stopped before test execution because that browser binary is absent; the test cases were refreshed for current authentication and PWA behavior.

@@ -18,7 +18,7 @@ import { Button } from '../../components/common/Button';
 import { Card, CardContent } from '../../components/common/Card';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
-import { Question, LiveSession, Participant, Attempt, Result } from '../../types';
+import { Question, LiveSession, Participant, Attempt, Result, ReleasedAttemptReview } from '../../types';
 import { sessionService, JoinSessionResponse, StudentAnswerPayload } from '../../services/sessionService';
 
 export const ExaminationPage: React.FC = () => {
@@ -98,6 +98,7 @@ export const ExaminationPage: React.FC = () => {
   const [isLeaveExamModalOpen, setIsLeaveExamModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionResult, setSubmissionResult] = useState<Result | null>(null);
+  const [releasedReview, setReleasedReview] = useState<ReleasedAttemptReview | null>(null);
 
   const autosaveDebounceRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const queuedAnswerPayloadsRef = useRef<Map<string, StudentAnswerPayload>>(new Map());
@@ -191,7 +192,12 @@ export const ExaminationPage: React.FC = () => {
         .getReleasedResultForParticipant(attempt.id, participant.id)
         .catch(() => null);
       if (isCurrent && refreshed?.is_released_to_student) {
-        setSubmissionResult(refreshed);
+        const review = await sessionService
+          .getReleasedAttemptReview(attempt.id, participant.id)
+          .catch(() => null);
+        if (!isCurrent) return;
+        setSubmissionResult(review?.result ?? refreshed);
+        if (review) setReleasedReview(review);
       }
     };
 
@@ -256,6 +262,15 @@ export const ExaminationPage: React.FC = () => {
       await flushPendingAnswers();
       const res = await sessionService.submitAttempt(attempt.id);
       setSubmissionResult(res);
+      if (res.is_released_to_student) {
+        const review = await sessionService
+          .getReleasedAttemptReview(attempt.id, participant.id)
+          .catch(() => null);
+        if (review) {
+          setSubmissionResult(review.result);
+          setReleasedReview(review);
+        }
+      }
     } catch {
       // ignore
     } finally {
@@ -491,6 +506,76 @@ export const ExaminationPage: React.FC = () => {
               </Link>
             </CardContent>
           </Card>
+
+          {submissionResult.is_released_to_student && (
+            <Card className="text-left border-navy-200 dark:border-navy-800 bg-white dark:bg-navy-900 shadow-xl">
+              <CardContent className="p-5 sm:p-6 space-y-4">
+                <div>
+                  <h2 className="text-lg font-bold text-navy-950 dark:text-white">Question Review</h2>
+                  <p className="text-xs text-navy-500 dark:text-navy-400 mt-1">
+                    Review your response and marks for each question.
+                  </p>
+                </div>
+
+                {!releasedReview ? (
+                  <p className="rounded-xl border border-navy-200 dark:border-navy-800 bg-navy-50 dark:bg-navy-950 p-4 text-sm text-navy-600 dark:text-navy-300">
+                    Your score is available. Question-by-question review is loading or unavailable right now.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {questions.map((question, index) => {
+                      const answer = releasedReview.answers.find((item) => item.question_id === question.id);
+                      const isPending = answer?.is_correct === null && !answer?.is_unanswered;
+                      const status = answer?.is_unanswered
+                        ? 'Unanswered'
+                        : isPending
+                          ? 'Awaiting review'
+                          : answer?.is_correct
+                            ? 'Correct'
+                            : answer?.is_partial
+                              ? 'Partial credit'
+                              : 'Incorrect';
+                      const responseText = answer?.selected_option_ids.length
+                        ? question.options
+                            ?.filter((option) => answer.selected_option_ids.includes(option.id))
+                            .map((option) => option.option_text)
+                            .join(', ') || 'Selected response'
+                        : answer?.text_response ??
+                          (answer?.numeric_response !== undefined ? String(answer.numeric_response) : null) ??
+                          (answer?.matching_pairs && Object.keys(answer.matching_pairs).length > 0
+                            ? Object.entries(answer.matching_pairs).map(([left, right]) => `${left} → ${right}`).join(', ')
+                            : null);
+
+                      return (
+                        <div key={question.id} className="rounded-xl border border-navy-200 dark:border-navy-800 p-4 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-bold uppercase tracking-wide text-navy-500">Question {index + 1}</span>
+                            <div className="flex items-center gap-2">
+                              <Badge variant={answer?.is_correct ? 'success' : answer?.is_partial ? 'warning' : answer?.is_unanswered ? 'outline' : 'danger'}>
+                                {status}
+                              </Badge>
+                              <span className="text-xs font-semibold text-navy-700 dark:text-navy-200">
+                                {answer?.score_awarded ?? 0} / {answer?.max_marks ?? question.marks} marks
+                              </span>
+                            </div>
+                          </div>
+                          <p className="text-sm font-semibold text-navy-900 dark:text-white">{question.prompt}</p>
+                          <p className="text-xs text-navy-600 dark:text-navy-300">
+                            <span className="font-semibold">Your answer:</span> {responseText || 'No answer submitted'}
+                          </p>
+                          {question.explanation && !answer?.is_correct && (
+                            <p className="rounded-lg bg-brand-50 dark:bg-brand-950/40 p-3 text-xs text-brand-800 dark:text-brand-200">
+                              <span className="font-bold">Explanation:</span> {question.explanation}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
     );

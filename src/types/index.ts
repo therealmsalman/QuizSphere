@@ -220,6 +220,24 @@ export interface Result {
   created_at: string;
 }
 
+export interface QuestionResultReview {
+  question_id: string;
+  is_correct: boolean | null;
+  is_partial: boolean;
+  is_unanswered: boolean;
+  score_awarded: number;
+  max_marks: number;
+  selected_option_ids: string[];
+  text_response?: string;
+  numeric_response?: number;
+  matching_pairs?: Record<string, string>;
+}
+
+export interface ReleasedAttemptReview {
+  result: Result;
+  answers: QuestionResultReview[];
+}
+
 export interface ScoreDistributionBucket {
   label: string;
   range?: string;

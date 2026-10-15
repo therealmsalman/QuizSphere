@@ -8,6 +8,7 @@ import {
   SessionMode,
   SessionStatus,
   Question,
+  ReleasedAttemptReview,
 } from '../types';
 import { quizService } from './quizService';
 import { deterministicShuffle } from '../lib/deterministicShuffle';
@@ -734,5 +735,57 @@ export const sessionService = {
       released_at: (raw.released_at as string | null) ?? undefined,
       created_at: raw.created_at as string,
     };
+  },
+
+  /** Loads this participant's per-question marks only after their result is released. */
+  async getReleasedAttemptReview(attemptId: string, participantId: string): Promise<ReleasedAttemptReview | null> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
+    }
+
+    const { data, error } = await supabase.rpc('get_released_attempt_review', {
+      p_attempt_id: attemptId,
+      p_participant_id: participantId,
+    });
+    if (error || !data) return null;
+
+    const raw = data as Record<string, unknown>;
+    const rawResult = raw.result as Record<string, unknown>;
+    const result: Result = {
+      id: rawResult.id as string,
+      attempt_id: rawResult.attempt_id as string,
+      total_score: Number(rawResult.total_score) || 0,
+      max_possible_score: Number(rawResult.max_possible_score) || 0,
+      percentage: Number(rawResult.percentage) || 0,
+      correct_count: Number(rawResult.correct_count) || 0,
+      incorrect_count: Number(rawResult.incorrect_count) || 0,
+      partial_count: Number(rawResult.partial_count) || 0,
+      unanswered_count: Number(rawResult.unanswered_count) || 0,
+      passed: Boolean(rawResult.passed),
+      is_released_to_student: Boolean(rawResult.is_released_to_student),
+      released_at: (rawResult.released_at as string | null) ?? undefined,
+      created_at: rawResult.created_at as string,
+    };
+
+    const answers = Array.isArray(raw.answers)
+      ? (raw.answers as Array<Record<string, unknown>>).map((answer) => ({
+          question_id: answer.question_id as string,
+          is_correct: typeof answer.is_correct === 'boolean' ? answer.is_correct : null,
+          is_partial: Boolean(answer.is_partial),
+          is_unanswered: Boolean(answer.is_unanswered),
+          score_awarded: Number(answer.score_awarded) || 0,
+          max_marks: Number(answer.max_marks) || 0,
+          selected_option_ids: Array.isArray(answer.selected_option_ids)
+            ? answer.selected_option_ids.map(String)
+            : [],
+          text_response: (answer.text_response as string | null) ?? undefined,
+          numeric_response: answer.numeric_response === null || answer.numeric_response === undefined
+            ? undefined
+            : Number(answer.numeric_response),
+          matching_pairs: (answer.matching_pairs as Record<string, string> | null) ?? undefined,
+        }))
+      : [];
+
+    return { result, answers };
   },
 };
