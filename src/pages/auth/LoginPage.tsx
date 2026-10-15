@@ -1,21 +1,17 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, LogIn, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { Card, CardContent } from '../../components/common/Card';
 import { BrandMark } from '../../components/common/BrandMark';
-import { supabase } from '../../lib/supabase';
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { signIn, error, isLoading, clearError } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-
-  const fromLocation = (location.state as { from?: { pathname: string } })?.from?.pathname;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,35 +23,7 @@ export const LoginPage: React.FC = () => {
 
     const result = await signIn(email.trim(), password);
     if (result.success) {
-      // Determine destination based on user profile role
-      if (fromLocation && fromLocation !== '/login' && fromLocation !== '/register') {
-        navigate(fromLocation, { replace: true });
-        return;
-      }
-
-      // Look up current profile to route to the appropriate dashboard
-      try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', user.id)
-            .single();
-
-          if (profile?.role === 'admin') {
-            navigate('/admin', { replace: true });
-          } else if (profile?.role === 'teacher') {
-            navigate('/dashboard', { replace: true });
-          } else {
-            navigate('/join', { replace: true });
-          }
-          return;
-        }
-      } catch {
-        // Fallback default
-      }
-      navigate('/dashboard', { replace: true });
+      navigate('/', { replace: true });
     }
   };
 
