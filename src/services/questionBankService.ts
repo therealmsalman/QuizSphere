@@ -276,7 +276,7 @@ export const questionBankService = {
    */
   convertBankQuestionToQuizQuestion(bq: BankQuestion, quizId: string, orderIndex: number): Question {
     return {
-      id: `q-${Date.now()}-${orderIndex}`,
+      id: crypto.randomUUID(),
       quiz_id: quizId,
       order_index: orderIndex,
       type: bq.type,
@@ -289,7 +289,7 @@ export const questionBankService = {
       media_url: bq.media_url,
       metadata: bq.metadata,
       options: bq.options?.map((opt, idx) => ({
-        id: `opt-${Date.now()}-${idx}`,
+        id: crypto.randomUUID(),
         order_index: idx,
         option_text: opt.option_text,
         is_correct: opt.is_correct,

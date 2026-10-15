@@ -1,6 +1,11 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { Quiz, Question, QuestionOption, QuestionGradingKey, QuizSettings } from '../types';
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const toDatabaseUuid = (id: string | undefined): string =>
+  id && UUID_PATTERN.test(id) ? id : crypto.randomUUID();
+
 export const quizService = {
   /**
    * List quizzes belonging to a teacher
@@ -273,7 +278,7 @@ export const quizService = {
     // Persist questions, options, and grading keys
     for (let i = 0; i < payload.questions!.length; i++) {
       const q = payload.questions![i]!;
-      const qId = !q.id || q.id.startsWith('new-') || q.id.startsWith('temp-') ? crypto.randomUUID() : q.id;
+      const qId = toDatabaseUuid(q.id);
       q.id = qId;
 
       const { error: qErr } = await supabase.from('questions').upsert({
@@ -301,16 +306,20 @@ export const quizService = {
       if (q.options && q.options.length > 0) {
         for (let oIdx = 0; oIdx < q.options.length; oIdx++) {
           const opt = q.options[oIdx]!;
-          const optId = !opt.id || opt.id.startsWith('new-') || opt.id.startsWith('temp-') ? crypto.randomUUID() : opt.id;
+          const optId = toDatabaseUuid(opt.id);
           opt.id = optId;
 
-          await supabase.from('question_options').upsert({
+          const { error: optionError } = await supabase.from('question_options').upsert({
             id: optId,
             question_id: qId,
             order_index: oIdx,
             option_text: opt.option_text,
             media_url: opt.media_url || null,
           });
+
+          if (optionError) {
+            throw new Error(`Failed to save an option for question ${i + 1}: ${optionError.message}`);
+          }
         }
       }
 
@@ -329,9 +338,13 @@ export const quizService = {
         grading_rubric: q.grading_key?.grading_rubric || null,
       };
 
-      await supabase.from('question_grading_keys').upsert(gradingKeyPayload, {
+      const { error: gradingKeyError } = await supabase.from('question_grading_keys').upsert(gradingKeyPayload, {
         onConflict: 'question_id',
       });
+
+      if (gradingKeyError) {
+        throw new Error(`Failed to save the answer key for question ${i + 1}: ${gradingKeyError.message}`);
+      }
     }
 
     return payload;

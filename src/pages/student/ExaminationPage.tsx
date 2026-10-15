@@ -367,7 +367,22 @@ export const ExaminationPage: React.FC = () => {
     );
   }
 
-  if (!currentQ) return null;
+  if (!currentQ) {
+    return (
+      <main className="min-h-screen min-h-[100dvh] flex items-center justify-center bg-navy-50/50 dark:bg-navy-950 p-4 sm:p-6">
+        <Card className="w-full max-w-md border-amber-200 dark:border-amber-900">
+          <CardContent className="p-6 text-center space-y-3">
+            <AlertCircle className="h-9 w-9 mx-auto text-amber-500" />
+            <h1 className="text-lg font-bold text-navy-900 dark:text-white">Questions aren’t available</h1>
+            <p className="text-sm text-navy-600 dark:text-navy-400">
+              This assessment currently has no saved questions. Ask your teacher to check the quiz, then try joining again.
+            </p>
+            <p className="text-xs text-navy-400">Room {session.room_code}</p>
+          </CardContent>
+        </Card>
+      </main>
+    );
+  }
 
   return (
     <div className="min-h-screen min-h-[100dvh] bg-navy-50/40 dark:bg-navy-950 flex flex-col text-navy-900 dark:text-navy-50">

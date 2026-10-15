@@ -126,7 +126,7 @@ export const QuizEditorPage: React.FC = () => {
       } else {
         // Default initial question for a new quiz
         const initialQ: Question = {
-          id: `q-${Date.now()}`,
+          id: crypto.randomUUID(),
           quiz_id: quizId,
           order_index: 0,
           type: 'single_choice',
@@ -136,10 +136,10 @@ export const QuizEditorPage: React.FC = () => {
           negative_marks: 0.0,
           allow_partial_credit: false,
           options: [
-            { id: `opt-1-${Date.now()}`, order_index: 0, option_text: 'Nucleus', is_correct: false },
-            { id: `opt-2-${Date.now()}`, order_index: 1, option_text: 'Mitochondrion', is_correct: true },
-            { id: `opt-3-${Date.now()}`, order_index: 2, option_text: 'Ribosome', is_correct: false },
-            { id: `opt-4-${Date.now()}`, order_index: 3, option_text: 'Endoplasmic Reticulum', is_correct: false },
+            { id: crypto.randomUUID(), order_index: 0, option_text: 'Nucleus', is_correct: false },
+            { id: crypto.randomUUID(), order_index: 1, option_text: 'Mitochondrion', is_correct: true },
+            { id: crypto.randomUUID(), order_index: 2, option_text: 'Ribosome', is_correct: false },
+            { id: crypto.randomUUID(), order_index: 3, option_text: 'Endoplasmic Reticulum', is_correct: false },
           ],
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
@@ -195,6 +195,24 @@ export const QuizEditorPage: React.FC = () => {
 
         const saved = await quizService.saveQuiz(quizPayload, questions);
         setQuizId(saved.id);
+        const savedQuestions = saved.questions || [];
+        const questionIdsChanged = savedQuestions.some((savedQuestion, index) => {
+          const currentQuestion = questions[index];
+          return (
+            !currentQuestion ||
+            currentQuestion.id !== savedQuestion.id ||
+            currentQuestion.options?.some((option, optionIndex) =>
+              option.id !== savedQuestion.options?.[optionIndex]?.id
+            )
+          );
+        });
+        if (questionIdsChanged) {
+          setQuestions(savedQuestions);
+          const activeIndex = questions.findIndex((question) => question.id === activeQuestionId);
+          if (activeIndex >= 0 && savedQuestions[activeIndex]) {
+            setActiveQuestionId(savedQuestions[activeIndex]!.id);
+          }
+        }
         setSaveStatus('saved');
         return saved;
       } catch (err) {
@@ -262,7 +280,7 @@ export const QuizEditorPage: React.FC = () => {
 
   // Question Management Helpers
   const handleAddQuestion = (type: QuestionType) => {
-    const newId = `q-${Date.now()}`;
+    const newId = crypto.randomUUID();
     let newOptions: QuestionOption[] = [];
     let metadata: Record<string, unknown> = {};
 
@@ -272,16 +290,16 @@ export const QuizEditorPage: React.FC = () => {
       case 'image_based':
       case 'clinical_case':
         newOptions = [
-          { id: `opt-${Date.now()}-1`, order_index: 0, option_text: 'Option A', is_correct: true },
-          { id: `opt-${Date.now()}-2`, order_index: 1, option_text: 'Option B', is_correct: false },
-          { id: `opt-${Date.now()}-3`, order_index: 2, option_text: 'Option C', is_correct: false },
-          { id: `opt-${Date.now()}-4`, order_index: 3, option_text: 'Option D', is_correct: false },
+          { id: crypto.randomUUID(), order_index: 0, option_text: 'Option A', is_correct: true },
+          { id: crypto.randomUUID(), order_index: 1, option_text: 'Option B', is_correct: false },
+          { id: crypto.randomUUID(), order_index: 2, option_text: 'Option C', is_correct: false },
+          { id: crypto.randomUUID(), order_index: 3, option_text: 'Option D', is_correct: false },
         ];
         break;
       case 'true_false':
         newOptions = [
-          { id: `opt-${Date.now()}-1`, order_index: 0, option_text: 'True', is_correct: true },
-          { id: `opt-${Date.now()}-2`, order_index: 1, option_text: 'False', is_correct: false },
+          { id: crypto.randomUUID(), order_index: 0, option_text: 'True', is_correct: true },
+          { id: crypto.randomUUID(), order_index: 1, option_text: 'False', is_correct: false },
         ];
         break;
       case 'short_answer':
@@ -336,15 +354,15 @@ export const QuizEditorPage: React.FC = () => {
   };
 
   const handleDuplicateQuestion = (qToDup: Question) => {
-    const newId = `q-dup-${Date.now()}`;
+    const newId = crypto.randomUUID();
     const duplicated: Question = {
       ...qToDup,
       id: newId,
       order_index: questions.length,
       prompt: `${qToDup.prompt} (Copy)`,
-      options: qToDup.options?.map((opt, idx) => ({
+      options: qToDup.options?.map((opt) => ({
         ...opt,
-        id: `opt-dup-${Date.now()}-${idx}`,
+        id: crypto.randomUUID(),
       })),
     };
     setQuestions([...questions, duplicated]);
@@ -1090,7 +1108,7 @@ export const QuizEditorPage: React.FC = () => {
                         size="sm"
                         onClick={() => {
                           const newOpt: QuestionOption = {
-                            id: `opt-${Date.now()}-${activeQuestion.options?.length || 0}`,
+                            id: crypto.randomUUID(),
                             order_index: activeQuestion.options?.length || 0,
                             option_text: `Option ${String.fromCharCode(65 + (activeQuestion.options?.length || 0))}`,
                             is_correct: false,

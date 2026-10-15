@@ -154,8 +154,9 @@ export function validateQuizImport(rawInput: string | unknown): ValidationResult
       }
     }
 
+    const importedQuestionId = crypto.randomUUID();
     const questionObj: Question = {
-      id: (q.id as string) || `q-imp-${Date.now()}-${idx}`,
+      id: importedQuestionId,
       quiz_id: (parsed.id as string) || '',
       order_index: idx,
       type: type || 'single_choice',
@@ -168,8 +169,8 @@ export function validateQuizImport(rawInput: string | unknown): ValidationResult
       media_url: (q.media_url as string) || undefined,
       metadata: (q.metadata as Record<string, unknown>) || {},
       options: options.map((opt: Record<string, unknown>, oIdx: number) => ({
-        id: (opt.id as string) || `opt-imp-${Date.now()}-${oIdx}`,
-        question_id: (q.id as string) || '',
+        id: crypto.randomUUID(),
+        question_id: importedQuestionId,
         order_index: oIdx,
         option_text: (opt.option_text as string) || (opt.text as string) || '',
         is_correct: Boolean(opt.is_correct),
