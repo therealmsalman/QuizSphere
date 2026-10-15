@@ -396,9 +396,9 @@ export const sessionService = {
       throw new Error('Supabase client is not configured.');
     }
 
-    const { data, error } = await (supabase as any)
-      .from('session_participants')
-      .select('*')
+    const { data, error } = await supabase
+      .from('participants')
+      .select('id, session_id, student_id, student_name, is_approved, joined_at, last_ping_at')
       .eq('session_id', sessionId)
       .order('joined_at', { ascending: true });
 
@@ -406,14 +406,14 @@ export const sessionService = {
       throw new Error(`Failed to load participants: ${error.message}`);
     }
 
-    return (data || []).map((row: any) => ({
+    return (data || []).map((row) => ({
       id: row.id,
       session_id: row.session_id,
       student_id: row.student_id ?? undefined,
       student_name: row.student_name,
-      is_approved: row.status === 'admitted' || row.status === 'active' || Boolean(row.is_approved),
+      is_approved: row.is_approved,
       joined_at: row.joined_at,
-      last_ping_at: row.last_active_at || row.joined_at,
+      last_ping_at: row.last_ping_at,
     }));
   },
 

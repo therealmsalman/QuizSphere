@@ -219,11 +219,16 @@ export const TeacherDashboardPage: React.FC = () => {
       const activatedSession = await sessionService.updateSessionStatus(newSession.id, 'active');
 
       setActiveSession(activatedSession);
-      const parts = await sessionService.getSessionParticipants(activatedSession.id);
-      setParticipants(parts);
       setShowLaunchModal(false);
       setStatusMessage(`🚀 Live room "${activatedSession.room_code}" launched successfully!`);
       setTimeout(() => setStatusMessage(null), 4000);
+      try {
+        const parts = await sessionService.getSessionParticipants(activatedSession.id);
+        setParticipants(parts);
+      } catch (participantError) {
+        console.warn('Room launched, but its participant list could not be loaded:', participantError);
+        setStatusMessage(`Room "${activatedSession.room_code}" is live, but its participant list could not be loaded.`);
+      }
     } catch (err) {
       console.error(err);
       setStatusMessage(`Error launching session: ${(err as Error).message}`);
