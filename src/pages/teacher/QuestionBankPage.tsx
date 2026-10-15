@@ -270,7 +270,7 @@ export const QuestionBankPage: React.FC = () => {
             required
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label="Academic Discipline"
               value={newBankSubject}
@@ -352,7 +352,7 @@ export const QuestionBankPage: React.FC = () => {
           {/* Quick Add Question Form */}
           {isAddQFormOpen && (
             <div className="p-4 rounded-xl bg-brand-50/60 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-800 space-y-3">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-navy-700 dark:text-navy-300 mb-1">
                     Question Type

@@ -623,12 +623,22 @@ export const mockSupabase: any = {
         is_locked: false,
         require_waiting_room: Boolean(params.p_require_waiting_room),
         allow_guest_join: params.p_allow_guest_join ?? true,
-        expires_at: params.p_expires_at || null,
+        expires_at:
+          params.p_duration_minutes !== undefined && params.p_duration_minutes !== null
+            ? new Date(Date.now() + params.p_duration_minutes * 60000).toISOString()
+            : params.p_expires_at || null,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
       dbState.live_sessions.push(session);
       return { data: session, error: null };
+    }
+
+    if (funcName === 'delete_quiz') {
+      dbState.quizzes = dbState.quizzes.filter((q) => q.id !== params.p_quiz_id);
+      dbState.live_sessions = dbState.live_sessions.filter((s) => s.quiz_id !== params.p_quiz_id);
+      dbState.attempts = dbState.attempts.filter((a) => a.quiz_id !== params.p_quiz_id);
+      return { data: true, error: null };
     }
 
     if (funcName === 'join_live_session') {

@@ -41,4 +41,18 @@ test.describe('QuizSphere public experience', () => {
     await expect(page).toHaveURL(/\/login/);
     await expect(page.getByRole('heading', { name: /welcome back/i })).toBeVisible();
   });
+
+  test('fits a narrow Android viewport and exposes touch navigation', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    for (const route of ['/', '/join', '/login', '/register']) {
+      await page.goto(route);
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(width, `Unexpected horizontal page overflow on ${route}`).toBeLessThanOrEqual(360);
+    }
+
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Toggle navigation menu' }).click();
+    await expect(page.locator('#mobile-navigation')).toBeVisible();
+    await expect(page.locator('#mobile-navigation').getByRole('link', { name: 'Join room' })).toBeVisible();
+  });
 });

@@ -81,7 +81,7 @@ VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
 *Note: Without Supabase credentials, the interface can load but live authentication, assessment, and data workflows are unavailable. QuizSphere does not provide production mock accounts or records.*
 
 ### Install QuizSphere
-QuizSphere is an installable Progressive Web App. Open the deployed site over HTTPS (or use `localhost` during development) in a supported browser; when the browser makes installation available, choose **Install app** in the navigation bar. On iOS, use **Share → Add to Home Screen**. The app shell and previously loaded static assets can reopen offline; authentication, live rooms, and Supabase-backed data still require a network connection.
+QuizSphere is an installable Progressive Web App. On Android, open the deployed site over HTTPS in Chrome and tap **Install** in the navigation bar when it appears, or use Chrome’s **⋮ → Install app / Add to Home screen** menu. The browser controls when the in-page install action becomes available. The app adapts to phone and tablet widths and respects mobile safe areas. On iOS, use **Share → Add to Home Screen**. The app shell and previously loaded static assets can reopen offline; authentication, live rooms, and Supabase-backed data still require a network connection.
 
 The PWA manifest, SVG app icon, and service worker are served from `public/`. Production hosting must serve `sw.js` and `manifest.webmanifest` from the app root and route application navigation requests to `index.html`.
 

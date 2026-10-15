@@ -30,7 +30,7 @@ export const LandingPage: React.FC = () => {
   return (
     <div className="space-y-20 pb-16">
       {/* Hero Section */}
-      <section className="relative overflow-hidden pt-12 md:pt-20 pb-16 border-b border-navy-100 dark:border-navy-900 bg-gradient-to-b from-white via-brand-50/20 to-white dark:from-navy-950 dark:via-navy-900/40 dark:to-navy-950">
+      <section className="relative overflow-hidden pt-8 pb-12 sm:pt-12 sm:pb-16 md:pt-20 border-b border-navy-100 dark:border-navy-900 bg-gradient-to-b from-white via-brand-50/20 to-white dark:from-navy-950 dark:via-navy-900/40 dark:to-navy-950">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-50 text-brand-700 dark:bg-brand-950/80 dark:text-brand-300 border border-brand-200 dark:border-brand-800 text-xs font-semibold">
@@ -38,14 +38,14 @@ export const LandingPage: React.FC = () => {
               <span>Classroom assessment, made clear</span>
             </div>
 
-            <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-navy-950 dark:text-white leading-[1.1]">
+            <h1 className="text-[2rem] sm:text-6xl font-extrabold tracking-tight text-navy-950 dark:text-white leading-[1.1]">
               Bring every classroom into the conversation.{' '}
               <span className="text-brand-700 dark:text-teal-300">
                 See understanding as it happens.
               </span>
             </h1>
 
-            <p className="text-lg sm:text-xl text-navy-600 dark:text-navy-300 max-w-2xl mx-auto leading-relaxed">
+            <p className="text-base sm:text-xl text-navy-600 dark:text-navy-300 max-w-2xl mx-auto leading-relaxed">
               Build an assessment, invite your class with a room code, and review responses together.
               Reliable tools for everyday teaching and high-stakes checks.
             </p>
@@ -84,14 +84,14 @@ export const LandingPage: React.FC = () => {
             </div>
 
             {/* Action buttons */}
-            <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
-              <Link to="/dashboard">
-                <Button variant="secondary" size="lg" leftIcon={<Users className="h-5 w-5" />}>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-4 pt-4">
+              <Link to="/dashboard" className="w-full sm:w-auto">
+                <Button variant="secondary" size="lg" className="w-full sm:w-auto" leftIcon={<Users className="h-5 w-5" />}>
                   Educator Portal
                 </Button>
               </Link>
-              <Link to="/register">
-                <Button variant="outline" size="lg" leftIcon={<Sparkles className="h-5 w-5" />}>
+              <Link to="/register" className="w-full sm:w-auto">
+                <Button variant="outline" size="lg" className="w-full sm:w-auto" leftIcon={<Sparkles className="h-5 w-5" />}>
                   Create an account
                 </Button>
               </Link>
@@ -102,9 +102,9 @@ export const LandingPage: React.FC = () => {
 
       {/* Assessment Modes Highlight (Inspired by Socrative) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-2xl mx-auto mb-12">
+        <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-12">
           <Badge variant="teal">3 Adaptive Delivery Formats</Badge>
-          <h2 className="text-3xl font-bold tracking-tight text-navy-950 dark:text-white mt-3">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-navy-950 dark:text-white mt-3">
             Designed for every classroom dynamic
           </h2>
           <p className="text-navy-600 dark:text-navy-400 text-sm mt-2">
@@ -168,11 +168,11 @@ export const LandingPage: React.FC = () => {
 
       {/* Feature Matrix */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-        <div className="p-8 sm:p-12 rounded-3xl bg-navy-900 text-white relative overflow-hidden">
+        <div className="p-5 sm:p-12 rounded-3xl bg-navy-900 text-white relative overflow-hidden">
           <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
             <div className="space-y-6">
               <Badge variant="teal">Integrity by Design</Badge>
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight">
                 Zero-Trust Security & Confidential Answer Keys
               </h2>
               <p className="text-navy-300 text-sm leading-relaxed">

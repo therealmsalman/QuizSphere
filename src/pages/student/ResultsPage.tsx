@@ -219,11 +219,11 @@ export const ResultsPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-3">
           {/* View Mode Toggle */}
-          <div className="flex items-center p-1 rounded-xl bg-navy-100 dark:bg-navy-900 border border-navy-200 dark:border-navy-800 text-xs font-semibold">
+          <div className="flex w-full flex-col items-stretch gap-1 p-1 rounded-xl bg-navy-100 dark:bg-navy-900 border border-navy-200 dark:border-navy-800 text-xs font-semibold sm:w-auto sm:flex-row sm:items-center">
             <button
               type="button"
               onClick={() => setViewMode('teacher')}
-              className={`px-3.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
+              className={`min-h-11 w-full px-3 py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1.5 sm:w-auto sm:px-3.5 ${
                 viewMode === 'teacher'
                   ? 'bg-white dark:bg-navy-800 text-brand-700 dark:text-brand-300 shadow-sm'
                   : 'text-navy-600 dark:text-navy-400'
@@ -235,7 +235,7 @@ export const ResultsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setViewMode('student')}
-              className={`px-3.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
+              className={`min-h-11 w-full px-3 py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1.5 sm:w-auto sm:px-3.5 ${
                 viewMode === 'student'
                   ? 'bg-white dark:bg-navy-800 text-brand-700 dark:text-brand-300 shadow-sm'
                   : 'text-navy-600 dark:text-navy-400'
@@ -320,7 +320,7 @@ export const ResultsPage: React.FC = () => {
           </div>
 
           {/* KPI Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
             <Card>
               <CardContent className="p-5">
                 <span className="text-xs font-semibold text-navy-500 uppercase tracking-wider">

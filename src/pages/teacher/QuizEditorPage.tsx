@@ -74,6 +74,7 @@ export const QuizEditorPage: React.FC = () => {
   // Questions State
   const [questions, setQuestions] = useState<Question[]>([]);
   const [activeQuestionId, setActiveQuestionId] = useState<string>('');
+  const [isQuestionTypeMenuOpen, setIsQuestionTypeMenuOpen] = useState(false);
 
   // Autosave and Loading State
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
@@ -633,7 +634,7 @@ export const QuizEditorPage: React.FC = () => {
                 <label className="block text-sm font-medium text-navy-800 dark:text-navy-200 mb-1">
                   Available Window (Start - End)
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="datetime-local"
                     value={availableFrom}
@@ -703,25 +704,36 @@ export const QuizEditorPage: React.FC = () => {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-navy-950 dark:text-white">Question Navigator</h3>
-              <div className="relative group">
-                <Button variant="outline" size="sm" leftIcon={<Plus className="h-3.5 w-3.5" />}>
+              <div className="relative">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-expanded={isQuestionTypeMenuOpen}
+                  aria-haspopup="menu"
+                  onClick={() => setIsQuestionTypeMenuOpen((open) => !open)}
+                  leftIcon={<Plus className="h-3.5 w-3.5" />}
+                >
                   Add Question
                 </Button>
                 {/* 9-Type Dropdown Menu */}
-                <div className="absolute right-0 top-full mt-1 w-56 bg-white dark:bg-navy-900 border border-navy-200 dark:border-navy-700 rounded-xl shadow-xl z-20 hidden group-hover:block py-1">
+                {isQuestionTypeMenuOpen && <div role="menu" className="absolute right-0 top-full mt-1 w-64 max-h-[min(70dvh,28rem)] overflow-y-auto bg-white dark:bg-navy-900 border border-navy-200 dark:border-navy-700 rounded-xl shadow-xl z-20 py-1">
                   {(Object.keys(QUESTION_TYPE_LABELS) as QuestionType[]).map((t) => (
                     <button
                       key={t}
                       type="button"
-                      onClick={() => handleAddQuestion(t)}
-                      className="w-full text-left px-3.5 py-2 text-xs hover:bg-brand-50 dark:hover:bg-brand-950/40 text-navy-800 dark:text-navy-200 flex items-center justify-between"
+                      role="menuitem"
+                      onClick={() => {
+                        handleAddQuestion(t);
+                        setIsQuestionTypeMenuOpen(false);
+                      }}
+                      className="flex min-h-11 w-full items-center justify-between gap-3 px-3.5 py-2 text-left text-sm hover:bg-brand-50 dark:hover:bg-brand-950/40 text-navy-800 dark:text-navy-200"
                     >
                       <span>{QUESTION_TYPE_LABELS[t]}</span>
                       {t === 'clinical_case' && <Stethoscope className="h-3.5 w-3.5 text-amber-500" />}
                       {t === 'image_based' && <ImageIcon className="h-3.5 w-3.5 text-teal-500" />}
                     </button>
                   ))}
-                </div>
+                </div>}
               </div>
             </div>
 
@@ -1210,7 +1222,7 @@ export const QuizEditorPage: React.FC = () => {
                       <label className="text-sm font-medium text-navy-800 dark:text-navy-200">
                         Numeric Target &amp; Precision Tolerance
                       </label>
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <Input
                           label="Target Value"
                           type="number"

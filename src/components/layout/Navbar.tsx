@@ -25,7 +25,7 @@ export const Navbar: React.FC = () => {
   ];
 
   return (
-    <nav className="sticky top-0 z-40 bg-white/90 dark:bg-navy-950/90 backdrop-blur-md border-b border-navy-200/80 dark:border-navy-800 transition-colors">
+    <nav className="sticky top-0 z-40 pt-[env(safe-area-inset-top)] bg-white/90 dark:bg-navy-950/90 backdrop-blur-md border-b border-navy-200/80 dark:border-navy-800 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Brand Logo */}
@@ -117,13 +117,14 @@ export const Navbar: React.FC = () => {
           </div>
 
           {/* Mobile menu button */}
-          <div className="flex md:hidden items-center gap-2">
-            <InstallAppButton compact />
+          <div className="flex md:hidden items-center gap-1">
             <ThemeToggle />
             <button
               onClick={() => setIsOpen(!isOpen)}
-              className="p-2 rounded-lg text-navy-600 dark:text-navy-300 hover:bg-navy-100 dark:hover:bg-navy-900"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-navy-600 dark:text-navy-300 hover:bg-navy-100 dark:hover:bg-navy-900"
               aria-label="Toggle navigation menu"
+              aria-expanded={isOpen}
+              aria-controls="mobile-navigation"
             >
               {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </button>
@@ -133,17 +134,20 @@ export const Navbar: React.FC = () => {
 
       {/* Mobile Menu dropdown */}
       {isOpen && (
-        <div className="md:hidden border-b border-navy-200 dark:border-navy-800 bg-white dark:bg-navy-950 px-4 pt-2 pb-4 space-y-1">
+        <div id="mobile-navigation" className="md:hidden border-b border-navy-200 dark:border-navy-800 bg-white dark:bg-navy-950 px-4 pt-2 pb-4 space-y-1 safe-area-bottom">
           {navLinks.map((link) => (
             <Link
               key={link.path}
               to={link.path}
               onClick={() => setIsOpen(false)}
-              className="block px-3 py-2 rounded-lg text-base font-medium text-navy-700 dark:text-navy-200 hover:bg-navy-50 dark:hover:bg-navy-900"
+              className="flex min-h-11 items-center px-3 py-2 rounded-lg text-base font-medium text-navy-700 dark:text-navy-200 hover:bg-navy-50 dark:hover:bg-navy-900"
             >
               {link.label}
             </Link>
           ))}
+          <div className="flex justify-end pt-2">
+            <InstallAppButton compact />
+          </div>
           <div className="pt-3 border-t border-navy-100 dark:border-navy-800 flex flex-col gap-2">
             {isAuthenticated ? (
               <div className="flex items-center justify-between py-2">

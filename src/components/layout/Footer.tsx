@@ -42,8 +42,8 @@ export const Footer: React.FC = () => {
                 </Link>
               </li>
               <li>
-                <Link to="/quizzes/new" className="hover:text-white transition-colors">
-                  Interactive Quiz Editor
+                <Link to="/register" className="hover:text-white transition-colors">
+                  Create an account
                 </Link>
               </li>
               <li>
@@ -69,12 +69,6 @@ export const Footer: React.FC = () => {
                 <Link to="/login" className="hover:text-white transition-colors">
                   Authentication Portal
                 </Link>
-              </li>
-              <li>
-                <span className="inline-flex items-center gap-1.5 text-xs text-brand-400 bg-brand-950/60 border border-brand-800/80 px-2 py-0.5 rounded">
-                  <span className="h-1.5 w-1.5 rounded-full bg-brand-400 animate-pulse" />
-                  Stage 1 Verified
-                </span>
               </li>
             </ul>
           </div>

@@ -22,6 +22,7 @@
 | **Stage 6** | Administrator Controls, Audit Logging, Storage Security, Safe Uploads & Deployment Docs | 🟢 Completed | ✅ Verified (98 tests passing, 13 test files, clean `tsc -b` and `vite build`, Playwright E2E spec, RFC CSV export, emergency room kill-switch, user governance, audit trail inspection modal, deployment guide) |
 | **Stage 7** | Complete Mock Data Removal & Authentic 3-Role Authentication with Zero-Trust Admin Setup | 🟢 Completed | ✅ Verified (126 tests passing across 15 test files, clean `tsc -b && vite build`, `src/lib/mockData.ts` permanently deleted, 3-role registration, master setup key & token-based admin invitations, authentic empty states across all views) |
 | **Stage 8** | UI polish, installable PWA, and current-checkout verification | 🟢 Completed | ✅ Verified (production build and all 126 unit tests pass; installable web manifest, app icons, service worker shell caching, and install prompt added) |
+| **Stage 9** | Android and narrow-screen usability pass | 🟢 Implemented | Responsive navigation, exam controls, form sizing, safe areas, and mobile modal behavior updated; browser device verification awaits Playwright Chromium. |
 
 *Legend: ⚪ Pending | 🟡 In Progress / Next Up | 🟢 Completed | 🔴 Blocked*
 
@@ -240,6 +241,14 @@
 - [x] Split React and Supabase dependencies into separate production chunks to reduce the entry bundle and improve cache reuse.
 - [ ] Full offline assessment support remains out of scope: authentication, room participation, grading, and Supabase-backed records require connectivity.
 - [ ] Browser end-to-end verification is pending: Playwright tests were unable to launch because the local Chromium executable is not installed. The unit suite and production build passed.
+
+### Stage 9: Android and narrow-screen usability pass
+- [x] Enabled edge-to-edge viewport support and safe-area padding, including dynamic viewport-height handling for standalone/mobile browser UI.
+- [x] Raised shared controls to 44px minimum touch height, prevented Android keyboard auto-zoom on form focus, and made exam answers semantic touch buttons.
+- [x] Made teacher/admin section navigation horizontally scrollable on phones, compacted the exam header and metrics, and turned dialogs into scrollable mobile bottom sheets.
+- [x] Made the question type picker tap-driven instead of hover-only, improved narrow form grids, and refreshed Android install guidance.
+- [x] Added a narrow Android viewport smoke test to the E2E suite.
+- [ ] E2E device-width check awaits a local Playwright Chromium installation.
 
 ---
 

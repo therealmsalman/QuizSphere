@@ -31,6 +31,16 @@
     background: #99f6e4;
     color: #0f172a;
   }
+
+  input,
+  select,
+  textarea {
+    scroll-margin-bottom: 7rem;
+  }
+
+  button {
+    touch-action: manipulation;
+  }
 }
 
 @layer components {
@@ -52,4 +62,32 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 767px) {
+  button,
+  [role='button'] {
+    min-height: 44px;
+  }
+}
+
+.safe-area-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

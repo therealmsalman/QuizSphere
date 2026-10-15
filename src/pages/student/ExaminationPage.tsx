@@ -370,27 +370,27 @@ export const ExaminationPage: React.FC = () => {
   if (!currentQ) return null;
 
   return (
-    <div className="min-h-screen bg-navy-50/40 dark:bg-navy-950 flex flex-col text-navy-900 dark:text-navy-50">
+    <div className="min-h-screen min-h-[100dvh] bg-navy-50/40 dark:bg-navy-950 flex flex-col text-navy-900 dark:text-navy-50">
       {/* Distraction-Free Header */}
-      <header className="sticky top-0 z-30 bg-white/95 dark:bg-navy-900/95 backdrop-blur border-b border-navy-200 dark:border-navy-800 px-4 py-3">
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
+      <header className="sticky top-0 z-30 bg-white/95 dark:bg-navy-900/95 backdrop-blur border-b border-navy-200 dark:border-navy-800 px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4 sm:py-3">
+        <div className="max-w-5xl mx-auto flex min-w-0 items-center justify-between gap-2 sm:gap-4">
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-2">
               <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
                 {session.room_code}
               </span>
-              <h2 className="text-sm sm:text-base font-bold text-navy-950 dark:text-white truncate max-w-xs sm:max-w-md">
+              <h2 className="text-sm sm:text-base font-bold text-navy-950 dark:text-white truncate max-w-[10rem] sm:max-w-md">
                 Assessment Arena
               </h2>
             </div>
-            <div className="flex items-center gap-3 text-xs text-navy-500 mt-0.5">
-              <span>Student: {participant.student_name}</span>
+            <div className="hidden sm:flex items-center gap-3 text-xs text-navy-500 mt-0.5">
+              <span className="truncate max-w-48">{participant.student_name}</span>
               <span>•</span>
               <span className="capitalize">{session.mode.replace('_', ' ')}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             {/* Autosave Status Pill */}
             <div className="hidden sm:flex items-center gap-1.5 text-xs">
               {autosaveIndicator === 'saved' ? (
@@ -408,7 +408,7 @@ export const ExaminationPage: React.FC = () => {
 
             {/* Countdown Display */}
             <div
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-mono font-bold text-xs sm:text-sm border shadow-sm ${
+              className={`flex min-h-11 items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl font-mono font-bold text-xs sm:text-sm border shadow-sm ${
                 timeLeftSeconds <= 60
                   ? 'bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 border-red-300 animate-pulse'
                   : timeLeftSeconds <= 300
@@ -441,10 +441,10 @@ export const ExaminationPage: React.FC = () => {
       )}
 
       {/* Main Arena Content */}
-      <main className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6">
+        <main className="flex-1 min-w-0 max-w-5xl w-full mx-auto px-3 py-4 pb-8 sm:p-6 space-y-4 sm:space-y-6">
         {/* Progress & Navigation Bar */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs font-medium text-navy-500">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-medium text-navy-500">
             <span>
               Question {currentIndex + 1} of {questions.length}
             </span>
@@ -473,7 +473,7 @@ export const ExaminationPage: React.FC = () => {
                   key={q.id}
                   type="button"
                   onClick={() => setCurrentIndex(idx)}
-                  className={`relative h-8 w-8 rounded-lg text-xs font-bold transition-all flex items-center justify-center ${
+                className={`relative h-11 w-11 shrink-0 rounded-lg text-xs font-bold transition-all flex items-center justify-center ${
                     isCurrent
                       ? 'bg-brand-600 text-white shadow-md ring-2 ring-brand-400'
                       : isAnswered
@@ -493,7 +493,7 @@ export const ExaminationPage: React.FC = () => {
 
         {/* Current Question Card */}
         <Card className="shadow-sm">
-          <CardContent className="p-6 sm:p-8 space-y-6">
+          <CardContent className="p-4 sm:p-8 space-y-5 sm:space-y-6">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-2">
                 <Badge variant="teal">{currentQ.type.replace('_', ' ')}</Badge>
@@ -564,10 +564,12 @@ export const ExaminationPage: React.FC = () => {
                     : selectedAnswers[currentQ.id] === opt.id;
 
                   return (
-                    <div
+                    <button
                       key={opt.id}
+                      type="button"
+                      aria-pressed={isSelected}
                       onClick={() => handleSelectOption(currentQ.id, opt.id, isMultiple)}
-                      className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-center gap-3.5 ${
+                      className={`min-h-14 w-full p-3 sm:p-4 text-left rounded-2xl border transition-all cursor-pointer flex items-center gap-3.5 touch-manipulation ${
                         isSelected
                           ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-950/40 text-navy-950 dark:text-white ring-2 ring-brand-500/30'
                           : 'border-navy-200 dark:border-navy-800 bg-white dark:bg-navy-900 hover:border-navy-300 text-navy-800 dark:text-navy-200'
@@ -583,7 +585,7 @@ export const ExaminationPage: React.FC = () => {
                         {String.fromCharCode(65 + oIdx)}
                       </div>
                       <span className="text-sm font-medium flex-1">{opt.option_text}</span>
-                    </div>
+                    </button>
                   );
                 })}
               </div>

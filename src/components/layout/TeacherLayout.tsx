@@ -25,11 +25,11 @@ export const TeacherLayout: React.FC<TeacherLayoutProps> = ({ children }) => {
   ];
 
   return (
-    <div className="flex-1 flex flex-col md:flex-row max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 gap-8">
+    <div className="flex-1 flex flex-col md:flex-row max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 md:py-8 gap-4 md:gap-8 min-w-0">
       {/* Sidebar navigation */}
       <aside className="w-full md:w-64 shrink-0">
-        <div className="sticky top-24 space-y-6">
-          <div className="p-4 rounded-xl bg-gradient-to-br from-brand-50 to-teal-100/50 dark:from-brand-950/40 dark:to-teal-900/20 border border-brand-200 dark:border-brand-800/80">
+        <div className="space-y-3 md:sticky md:top-24 md:space-y-6">
+          <div className="hidden md:block p-4 rounded-xl bg-gradient-to-br from-brand-50 to-teal-100/50 dark:from-brand-950/40 dark:to-teal-900/20 border border-brand-200 dark:border-brand-800/80">
             <div className="flex items-center gap-2 text-brand-700 dark:text-brand-300 font-semibold text-sm mb-1">
               <Sparkles className="h-4 w-4" />
               <span>Teacher Workspace</span>
@@ -39,7 +39,7 @@ export const TeacherLayout: React.FC<TeacherLayoutProps> = ({ children }) => {
             </p>
           </div>
 
-          <nav className="space-y-1">
+          <nav aria-label="Teacher workspace" className="no-scrollbar flex gap-2 overflow-x-auto pb-1 md:flex-col md:space-y-1 md:overflow-visible md:pb-0">
             {teacherNav.map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.path;
@@ -47,27 +47,19 @@ export const TeacherLayout: React.FC<TeacherLayoutProps> = ({ children }) => {
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  className={`flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors md:gap-3 md:px-3.5 ${
                     isActive
                       ? 'bg-brand-600 text-white shadow-sm shadow-brand-500/20 font-semibold'
                       : 'text-navy-700 hover:text-navy-950 hover:bg-navy-100 dark:text-navy-300 dark:hover:text-white dark:hover:bg-navy-900'
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <span className="whitespace-nowrap">{item.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          <div className="pt-4 border-t border-navy-200 dark:border-navy-800">
-            <div className="flex items-center justify-between text-xs text-navy-500 dark:text-navy-400 px-3">
-              <span>Active Room</span>
-              <span className="font-mono font-bold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/60 px-2 py-0.5 rounded border border-brand-200 dark:border-brand-800">
-                BIO99
-              </span>
-            </div>
-          </div>
         </div>
       </aside>
 

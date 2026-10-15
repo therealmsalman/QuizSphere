@@ -730,6 +730,13 @@ export interface Database {
           p_require_waiting_room?: boolean;
           p_allow_guest_join?: boolean;
           p_room_code?: string | null;
+          p_expires_at?: string | null;
+        };
+        Returns: Json;
+      };
+      delete_quiz: {
+        Args: {
+          p_quiz_id: string;
         };
         Returns: Json;
       };

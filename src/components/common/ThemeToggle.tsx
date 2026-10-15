@@ -28,7 +28,7 @@ export const ThemeToggle: React.FC = () => {
       type="button"
       onClick={() => setIsDark(!isDark)}
       aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-      className="p-2 rounded-lg text-navy-600 hover:text-navy-900 hover:bg-navy-100 dark:text-navy-300 dark:hover:text-white dark:hover:bg-navy-800 transition-colors"
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-navy-600 hover:text-navy-900 hover:bg-navy-100 dark:text-navy-300 dark:hover:text-white dark:hover:bg-navy-800 transition-colors"
     >
       {isDark ? <Sun className="h-5 w-5 text-amber-400" /> : <Moon className="h-5 w-5 text-navy-700" />}
     </button>

@@ -79,7 +79,6 @@ export const sessionService = {
       p_require_waiting_room: Boolean(params.requireWaitingRoom),
       p_allow_guest_join: params.allowGuestJoin !== false,
       p_room_code: code,
-      p_expires_at: expiresAt || null,
     });
 
     if (error || !data) {
@@ -100,7 +99,7 @@ export const sessionService = {
       allow_guest_join: params.allowGuestJoin !== false,
       require_waiting_room: Boolean(params.requireWaitingRoom),
       is_locked: false,
-      expires_at: expiresAt,
+      expires_at: (raw.expires_at as string) || expiresAt,
       created_at: new Date().toISOString(),
     };
   },

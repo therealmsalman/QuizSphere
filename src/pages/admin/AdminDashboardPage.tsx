@@ -301,14 +301,14 @@ export const AdminDashboardPage: React.FC = () => {
         )}
 
         {/* System Health Metric Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <Card>
-            <CardContent className="p-5 flex items-center gap-4">
-              <div className="h-12 w-12 rounded-xl bg-navy-100 text-navy-800 dark:bg-navy-800 dark:text-navy-200 flex items-center justify-center">
+              <CardContent className="flex flex-col items-start gap-2 p-3 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
+              <div className="h-10 w-10 shrink-0 rounded-xl bg-navy-100 text-navy-800 dark:bg-navy-800 dark:text-navy-200 flex items-center justify-center sm:h-12 sm:w-12">
                 <Users className="h-6 w-6" />
               </div>
-              <div>
-                <p className="text-xs font-semibold text-navy-500 uppercase">Registered Users</p>
+              <div className="min-w-0">
+                <p className="break-words text-[11px] font-semibold text-navy-500 uppercase sm:text-xs">Registered Users</p>
                 <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">
                   {metrics?.total_users?.toLocaleString() ?? '...'}
                 </h4>
@@ -320,12 +320,12 @@ export const AdminDashboardPage: React.FC = () => {
           </Card>
 
           <Card>
-            <CardContent className="p-5 flex items-center gap-4">
-              <div className="h-12 w-12 rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-400 flex items-center justify-center">
+              <CardContent className="flex flex-col items-start gap-2 p-3 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
+              <div className="h-10 w-10 shrink-0 rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-400 flex items-center justify-center sm:h-12 sm:w-12">
                 <Radio className="h-6 w-6" />
               </div>
-              <div>
-                <p className="text-xs font-semibold text-navy-500 uppercase">Active Live Rooms</p>
+              <div className="min-w-0">
+                <p className="break-words text-[11px] font-semibold text-navy-500 uppercase sm:text-xs">Active Live Rooms</p>
                 <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">
                   {metrics?.active_live_rooms ?? activeRooms.length}
                 </h4>
@@ -337,12 +337,12 @@ export const AdminDashboardPage: React.FC = () => {
           </Card>
 
           <Card>
-            <CardContent className="p-5 flex items-center gap-4">
-              <div className="h-12 w-12 rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-950 dark:text-teal-400 flex items-center justify-center">
+              <CardContent className="flex flex-col items-start gap-2 p-3 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
+              <div className="h-10 w-10 shrink-0 rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-950 dark:text-teal-400 flex items-center justify-center sm:h-12 sm:w-12">
                 <Database className="h-6 w-6" />
               </div>
-              <div>
-                <p className="text-xs font-semibold text-navy-500 uppercase">Backend Storage</p>
+              <div className="min-w-0">
+                <p className="break-words text-[11px] font-semibold text-navy-500 uppercase sm:text-xs">Backend Storage</p>
                 <h4 className="text-sm font-bold text-navy-900 dark:text-white mt-1">
                   {isSupabaseConfigured ? 'Connected (Supabase)' : 'Offline / Standby'}
                 </h4>
@@ -354,12 +354,12 @@ export const AdminDashboardPage: React.FC = () => {
           </Card>
 
           <Card>
-            <CardContent className="p-5 flex items-center gap-4">
-              <div className="h-12 w-12 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400 flex items-center justify-center">
+              <CardContent className="flex flex-col items-start gap-2 p-3 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
+              <div className="h-10 w-10 shrink-0 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400 flex items-center justify-center sm:h-12 sm:w-12">
                 <Shield className="h-6 w-6" />
               </div>
-              <div>
-                <p className="text-xs font-semibold text-navy-500 uppercase">Security Audit Log</p>
+              <div className="min-w-0">
+                <p className="break-words text-[11px] font-semibold text-navy-500 uppercase sm:text-xs">Security Audit Log</p>
                 <h4 className="text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-1">
                   {metrics?.total_audit_events ?? auditEvents.length} Events Logged
                 </h4>
@@ -372,10 +372,10 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
 
         {/* Tab Selection Bar */}
-        <div className="flex border-b border-navy-200 dark:border-navy-800 space-x-2">
+        <div className="no-scrollbar flex overflow-x-auto border-b border-navy-200 dark:border-navy-800 space-x-2">
           <button
             onClick={() => navigate('/admin')}
-            className={`pb-3 px-3 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 ${
+            className={`min-h-11 shrink-0 whitespace-nowrap pb-3 px-3 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 ${
               activeTab === 'overview'
                 ? 'border-brand-600 text-brand-600 dark:text-brand-400'
                 : 'border-transparent text-navy-500 hover:text-navy-900 dark:text-navy-400 dark:hover:text-white'
@@ -387,7 +387,7 @@ export const AdminDashboardPage: React.FC = () => {
 
           <button
             onClick={() => navigate('/admin/users')}
-            className={`pb-3 px-3 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 ${
+            className={`min-h-11 shrink-0 whitespace-nowrap pb-3 px-3 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 ${
               activeTab === 'users'
                 ? 'border-brand-600 text-brand-600 dark:text-brand-400'
                 : 'border-transparent text-navy-500 hover:text-navy-900 dark:text-navy-400 dark:hover:text-white'
@@ -399,7 +399,7 @@ export const AdminDashboardPage: React.FC = () => {
 
           <button
             onClick={() => navigate('/admin/audit')}
-            className={`pb-3 px-3 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 ${
+            className={`min-h-11 shrink-0 whitespace-nowrap pb-3 px-3 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 ${
               activeTab === 'audit'
                 ? 'border-brand-600 text-brand-600 dark:text-brand-400'
                 : 'border-transparent text-navy-500 hover:text-navy-900 dark:text-navy-400 dark:hover:text-white'
@@ -411,7 +411,7 @@ export const AdminDashboardPage: React.FC = () => {
 
           <button
             onClick={() => navigate('/admin/settings')}
-            className={`pb-3 px-3 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 ${
+            className={`min-h-11 shrink-0 whitespace-nowrap pb-3 px-3 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 ${
               activeTab === 'settings'
                 ? 'border-brand-600 text-brand-600 dark:text-brand-400'
                 : 'border-transparent text-navy-500 hover:text-navy-900 dark:text-navy-400 dark:hover:text-white'

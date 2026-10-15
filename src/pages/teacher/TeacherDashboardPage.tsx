@@ -316,10 +316,21 @@ export const TeacherDashboardPage: React.FC = () => {
 
   const handleDelete = async (quizId: string, title: string) => {
     if (window.confirm(`Are you sure you want to delete quiz "${title}"?`)) {
-      await quizService.deleteQuiz(quizId);
-      setStatusMessage(`Deleted quiz "${title}"`);
-      await loadQuizzes();
-      setTimeout(() => setStatusMessage(null), 3000);
+      try {
+        await quizService.deleteQuiz(quizId);
+        if (activeSession && activeSession.quiz_id === quizId) {
+          setActiveSession(null);
+          setParticipants([]);
+        }
+        setStatusMessage(`✓ Deleted quiz "${title}" successfully.`);
+        await loadQuizzes();
+        await loadMetrics();
+      } catch (err: unknown) {
+        console.error('Failed to delete quiz:', err);
+        setStatusMessage(`Error deleting quiz: ${(err as Error).message}`);
+      } finally {
+        setTimeout(() => setStatusMessage(null), 4000);
+      }
     }
   };
 
@@ -698,14 +709,14 @@ export const TeacherDashboardPage: React.FC = () => {
         )}
 
         {/* Metric Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <Card>
-            <CardContent className="p-5 flex items-center gap-4">
-              <div className="h-12 w-12 rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-400 flex items-center justify-center">
+              <CardContent className="flex flex-col items-start gap-2 p-3 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
+              <div className="h-10 w-10 shrink-0 rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-400 flex items-center justify-center sm:h-12 sm:w-12">
                 <FileQuestion className="h-6 w-6" />
               </div>
-              <div>
-                <p className="text-xs font-medium text-navy-500 dark:text-navy-400 uppercase tracking-wider">
+              <div className="min-w-0">
+                <p className="break-words text-[11px] font-medium text-navy-500 dark:text-navy-400 uppercase tracking-wide sm:text-xs sm:tracking-wider">
                   Total Quizzes
                 </p>
                 <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">
@@ -716,12 +727,12 @@ export const TeacherDashboardPage: React.FC = () => {
           </Card>
 
           <Card>
-            <CardContent className="p-5 flex items-center gap-4">
-              <div className="h-12 w-12 rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-950 dark:text-teal-400 flex items-center justify-center">
+              <CardContent className="flex flex-col items-start gap-2 p-3 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
+              <div className="h-10 w-10 shrink-0 rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-950 dark:text-teal-400 flex items-center justify-center sm:h-12 sm:w-12">
                 <Users className="h-6 w-6" />
               </div>
-              <div>
-                <p className="text-xs font-medium text-navy-500 dark:text-navy-400 uppercase tracking-wider">
+              <div className="min-w-0">
+                <p className="break-words text-[11px] font-medium text-navy-500 dark:text-navy-400 uppercase tracking-wide sm:text-xs sm:tracking-wider">
                   Enrolled Students
                 </p>
                 <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">
@@ -732,12 +743,12 @@ export const TeacherDashboardPage: React.FC = () => {
           </Card>
 
           <Card>
-            <CardContent className="p-5 flex items-center gap-4">
-              <div className="h-12 w-12 rounded-xl bg-navy-100 text-navy-800 dark:bg-navy-800 dark:text-navy-200 flex items-center justify-center">
+              <CardContent className="flex flex-col items-start gap-2 p-3 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
+              <div className="h-10 w-10 shrink-0 rounded-xl bg-navy-100 text-navy-800 dark:bg-navy-800 dark:text-navy-200 flex items-center justify-center sm:h-12 sm:w-12">
                 <Sparkles className="h-6 w-6" />
               </div>
-              <div>
-                <p className="text-xs font-medium text-navy-500 dark:text-navy-400 uppercase tracking-wider">
+              <div className="min-w-0">
+                <p className="break-words text-[11px] font-medium text-navy-500 dark:text-navy-400 uppercase tracking-wide sm:text-xs sm:tracking-wider">
                   Active Banks
                 </p>
                 <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">
@@ -748,12 +759,12 @@ export const TeacherDashboardPage: React.FC = () => {
           </Card>
 
           <Card>
-            <CardContent className="p-5 flex items-center gap-4">
-              <div className="h-12 w-12 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400 flex items-center justify-center">
+              <CardContent className="flex flex-col items-start gap-2 p-3 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
+              <div className="h-10 w-10 shrink-0 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400 flex items-center justify-center sm:h-12 sm:w-12">
                 <CheckCircle2 className="h-6 w-6" />
               </div>
-              <div>
-                <p className="text-xs font-medium text-navy-500 dark:text-navy-400 uppercase tracking-wider">
+              <div className="min-w-0">
+                <p className="break-words text-[11px] font-medium text-navy-500 dark:text-navy-400 uppercase tracking-wide sm:text-xs sm:tracking-wider">
                   Completed Attempts
                 </p>
                 <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">
@@ -767,28 +778,30 @@ export const TeacherDashboardPage: React.FC = () => {
         {/* Quizzes Management with Active / Archived Tabs */}
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-navy-200 dark:border-navy-800 pb-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setActiveTab('active')}
-                className={`px-4 py-2 text-sm font-bold rounded-lg transition-colors ${
+                className={`min-h-11 px-3 py-2 text-sm font-bold rounded-lg transition-colors ${
                   activeTab === 'active'
                     ? 'bg-brand-500 text-white shadow-sm'
                     : 'text-navy-600 dark:text-navy-400 hover:bg-navy-100 dark:hover:bg-navy-800'
                 }`}
               >
-                Active Quizzes ({quizzes.filter((q) => !q.is_archived).length})
+                <span className="sm:hidden">Active ({quizzes.filter((q) => !q.is_archived).length})</span>
+                <span className="hidden sm:inline">Active Quizzes ({quizzes.filter((q) => !q.is_archived).length})</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('archived')}
-                className={`px-4 py-2 text-sm font-bold rounded-lg transition-colors ${
+                className={`min-h-11 px-3 py-2 text-sm font-bold rounded-lg transition-colors ${
                   activeTab === 'archived'
                     ? 'bg-brand-500 text-white shadow-sm'
                     : 'text-navy-600 dark:text-navy-400 hover:bg-navy-100 dark:hover:bg-navy-800'
                 }`}
               >
-                Archived Quizzes ({quizzes.filter((q) => q.is_archived).length})
+                <span className="sm:hidden">Archived ({quizzes.filter((q) => q.is_archived).length})</span>
+                <span className="hidden sm:inline">Archived Quizzes ({quizzes.filter((q) => q.is_archived).length})</span>
               </button>
             </div>
 

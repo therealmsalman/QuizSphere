@@ -398,13 +398,31 @@ export const quizService = {
   },
 
   /**
-   * Delete a quiz
+   * Delete a quiz and its linked sessions/attempts cleanly.
    */
   async deleteQuiz(quizId: string): Promise<void> {
     if (!isSupabaseConfigured) {
       throw new Error('Supabase client is not configured.');
     }
 
+    // 1. First attempt authoritative server-side cascade deletion RPC
+    const { error: rpcErr } = await (supabase.rpc as any)('delete_quiz', {
+      p_quiz_id: quizId,
+    });
+
+    if (!rpcErr) {
+      return;
+    }
+
+    // 2. Fallback: Clean up associated live sessions first (which cascades to attempts)
+    // to prevent foreign key RESTRICT violations if migration hasn't been applied yet.
+    try {
+      await supabase.from('live_sessions').delete().eq('quiz_id', quizId);
+    } catch (sessionCleanupErr) {
+      console.warn('Note: Non-critical issue cleaning up live_sessions:', sessionCleanupErr);
+    }
+
+    // 3. Delete the quiz record
     const { error } = await supabase.from('quizzes').delete().eq('id', quizId);
     if (error) {
       throw new Error(`Failed to delete quiz: ${error.message}`);

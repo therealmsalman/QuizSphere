@@ -53,9 +53,9 @@ export const Modal: React.FC<ModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
-      className="fixed inset-0 z-50 overflow-y-auto"
+      className="fixed inset-0 z-50 overflow-y-auto overscroll-contain"
     >
-      <div className="flex min-h-screen items-center justify-center p-4 text-center sm:p-0">
+      <div className="flex min-h-screen min-h-[100dvh] items-end justify-center p-0 text-center sm:items-center sm:p-4">
         {/* Backdrop */}
         <div
           className="fixed inset-0 bg-navy-950/60 backdrop-blur-sm transition-opacity"
@@ -65,9 +65,9 @@ export const Modal: React.FC<ModalProps> = ({
 
         {/* Dialog Box */}
         <div
-          className={`relative transform overflow-hidden rounded-2xl bg-white dark:bg-navy-900 text-left shadow-2xl transition-all sm:my-8 w-full ${widthClasses[maxWidth]} border border-navy-200 dark:border-navy-800`}
+          className={`relative max-h-[calc(100dvh-env(safe-area-inset-top))] w-full overflow-y-auto overscroll-contain rounded-t-2xl bg-white pb-[env(safe-area-inset-bottom)] text-left shadow-2xl transition-all sm:my-8 sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl sm:pb-0 ${widthClasses[maxWidth]} border border-navy-200 dark:border-navy-800 dark:bg-navy-900`}
         >
-          <div className="flex items-center justify-between px-6 py-4 border-b border-navy-100 dark:border-navy-800">
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-white px-4 py-3 border-b border-navy-100 dark:border-navy-800 dark:bg-navy-900 sm:px-6 sm:py-4">
             <div>
               <h3
                 id="modal-title"
@@ -83,16 +83,16 @@ export const Modal: React.FC<ModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="rounded-lg p-1.5 text-navy-400 hover:text-navy-700 hover:bg-navy-100 dark:hover:text-navy-200 dark:hover:bg-navy-800 transition-colors"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-navy-400 hover:text-navy-700 hover:bg-navy-100 dark:hover:text-navy-200 dark:hover:bg-navy-800 transition-colors"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
-          <div className="p-6">{children}</div>
+          <div className="p-4 sm:p-6">{children}</div>
 
           {footer && (
-            <div className="px-6 py-4 bg-navy-50/50 dark:bg-navy-950/50 border-t border-navy-100 dark:border-navy-800 flex items-center justify-end gap-3">
+            <div className="safe-area-bottom flex flex-wrap items-center justify-end gap-3 border-t border-navy-100 bg-navy-50/50 px-4 py-4 dark:border-navy-800 dark:bg-navy-950/50 sm:px-6">
               {footer}
             </div>
           )}

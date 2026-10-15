@@ -33,7 +33,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             ref={ref}
             aria-invalid={Boolean(error)}
             aria-describedby={error ? `${inputId}-error` : helperText ? `${inputId}-desc` : undefined}
-            className={`block w-full rounded-lg border text-sm transition-colors py-2 px-3
+            className={`block min-h-11 w-full rounded-lg border text-base sm:text-sm transition-colors py-2 px-3
               bg-white text-navy-900 placeholder:text-navy-400
               dark:bg-navy-900 dark:text-navy-50 dark:placeholder:text-navy-500
               ${leftIcon ? 'pl-10' : ''}
