@@ -35,19 +35,19 @@ export const LandingPage: React.FC = () => {
           <div className="text-center max-w-3xl mx-auto space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-50 text-brand-700 dark:bg-brand-950/80 dark:text-brand-300 border border-brand-200 dark:border-brand-800 text-xs font-semibold">
               <Sparkles className="h-3.5 w-3.5" />
-              <span>Next-Generation Classroom Evaluation Platform</span>
+              <span>Classroom assessment, made clear</span>
             </div>
 
             <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-navy-950 dark:text-white leading-[1.1]">
-              Instant Classroom Assessments.{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 via-teal-500 to-brand-700 dark:from-brand-400 dark:to-teal-300">
-                Authoritative Results.
+              Bring every classroom into the conversation.{' '}
+              <span className="text-brand-700 dark:text-teal-300">
+                See understanding as it happens.
               </span>
             </h1>
 
             <p className="text-lg sm:text-xl text-navy-600 dark:text-navy-300 max-w-2xl mx-auto leading-relaxed">
-              Empower educators to conduct real-time evaluations with live response matrices,
-              rich question banks, and server-enforced grading integrity.
+              Build an assessment, invite your class with a room code, and review responses together.
+              Reliable tools for everyday teaching and high-stakes checks.
             </p>
 
             {/* Quick Room PIN Join Box */}
@@ -79,7 +79,7 @@ export const LandingPage: React.FC = () => {
                 </Button>
               </form>
               <p className="text-xs text-navy-500 dark:text-navy-400 mt-2">
-                Students can enter active sessions instantly with or without an account.
+                Have a room code? Enter it here to join your teacher’s session.
               </p>
             </div>
 
@@ -90,9 +90,9 @@ export const LandingPage: React.FC = () => {
                   Educator Portal
                 </Button>
               </Link>
-              <Link to="/quizzes/new">
+              <Link to="/register">
                 <Button variant="outline" size="lg" leftIcon={<Sparkles className="h-5 w-5" />}>
-                  Try Quiz Editor
+                  Create an account
                 </Button>
               </Link>
             </div>

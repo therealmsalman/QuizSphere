@@ -35,6 +35,9 @@ This guide provides end-to-end instructions for deploying, configuring, and oper
 3. **A Supabase Project:**
    Create an account and new project at [supabase.com](https://supabase.com). Note the project reference ID, Project URL, and API Keys.
 
+### Progressive Web App hosting
+Serve the Vite `dist/` output over HTTPS (or `localhost` for development). Preserve `/manifest.webmanifest`, `/sw.js`, `/favicon.svg`, and the `/pwa-*.png` icon files at the site root. Configure SPA fallback rewrites for application routes, and set `sw.js` and `manifest.webmanifest` to revalidate rather than cache forever so users receive service worker and install metadata updates. The service worker caches only the static app shell and same-origin `/assets/` files; API and Supabase requests are never cached. Offline launch can show the app shell, but authenticated and live assessment workflows need a connection.
+
 ---
 
 ## 3. Database Migration Sequence

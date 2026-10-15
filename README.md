@@ -78,7 +78,12 @@ VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
 ```
 
-*Note: If Supabase credentials are not yet configured, QuizSphere will operate in an interactive mock mode for local UI and workflow testing.*
+*Note: Without Supabase credentials, the interface can load but live authentication, assessment, and data workflows are unavailable. QuizSphere does not provide production mock accounts or records.*
+
+### Install QuizSphere
+QuizSphere is an installable Progressive Web App. Open the deployed site over HTTPS (or use `localhost` during development) in a supported browser; when the browser makes installation available, choose **Install app** in the navigation bar. On iOS, use **Share → Add to Home Screen**. The app shell and previously loaded static assets can reopen offline; authentication, live rooms, and Supabase-backed data still require a network connection.
+
+The PWA manifest, SVG app icon, and service worker are served from `public/`. Production hosting must serve `sw.js` and `manifest.webmanifest` from the app root and route application navigation requests to `index.html`.
 
 ### 3. Run the Development Server
 ```bash
@@ -89,6 +94,13 @@ npm run dev
 ```bash
 npm run test
 ```
+
+### 5. Build and preview the installable production app
+```bash
+npm run build
+npm run preview
+```
+Open the preview on `localhost` to check the install prompt and offline app shell. The service worker intentionally caches only same-origin static assets and the app shell, never assessment API responses.
 
 ---
 

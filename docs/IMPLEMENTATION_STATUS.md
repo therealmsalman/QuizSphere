@@ -1,6 +1,6 @@
 # QuizSphere — Implementation Status
 
-*Last Updated: 2026-10-13*
+*Last Updated: 2026-10-15*
 
 ## Project Overview
 - **Project Name:** QuizSphere
@@ -21,6 +21,7 @@
 | **Stage 5** | Trusted Server-Side Grading, Manual Grading, Live Matrix & Analytics | 🟢 Completed | ✅ Verified (83 tests passing, build passing, migration 0004, accepted answers, numeric tolerance, partial credit, negative penalties, manual score override modal, projector mode, CSV export, printable reports) |
 | **Stage 6** | Administrator Controls, Audit Logging, Storage Security, Safe Uploads & Deployment Docs | 🟢 Completed | ✅ Verified (98 tests passing, 13 test files, clean `tsc -b` and `vite build`, Playwright E2E spec, RFC CSV export, emergency room kill-switch, user governance, audit trail inspection modal, deployment guide) |
 | **Stage 7** | Complete Mock Data Removal & Authentic 3-Role Authentication with Zero-Trust Admin Setup | 🟢 Completed | ✅ Verified (126 tests passing across 15 test files, clean `tsc -b && vite build`, `src/lib/mockData.ts` permanently deleted, 3-role registration, master setup key & token-based admin invitations, authentic empty states across all views) |
+| **Stage 8** | UI polish, installable PWA, and current-checkout verification | 🟢 Completed | ✅ Verified (production build and all 126 unit tests pass; installable web manifest, app icons, service worker shell caching, and install prompt added) |
 
 *Legend: ⚪ Pending | 🟡 In Progress / Next Up | 🟢 Completed | 🔴 Blocked*
 
@@ -230,6 +231,16 @@
   - Production build: `tsc -b && vite build` completed cleanly with 0 TypeScript errors.
   - Automated tests: 126/126 tests passing across all 15 test files in Vitest.
 
+### Stage 8: UI polish, installable PWA, and current-checkout verification
+- [x] Rechecked the current repository rather than relying on older status claims: production build and all 126 existing unit tests pass.
+- [x] Replaced default Vite branding with QuizSphere SVG favicon and app icon; added web app manifest, theme metadata, and Apple home-screen metadata.
+- [x] Added a root-scoped service worker that provides the app shell and caches same-origin static assets while excluding API requests and assessment data.
+- [x] Added a browser-aware Install app action when the browser exposes its install prompt; added secure-origin/iOS install instructions.
+- [x] Improved landing-page language and role-aware navigation, accessibility focus states, reduced-motion handling, and consistent surface styling.
+- [x] Split React and Supabase dependencies into separate production chunks to reduce the entry bundle and improve cache reuse.
+- [ ] Full offline assessment support remains out of scope: authentication, room participation, grading, and Supabase-backed records require connectivity.
+- [ ] Browser end-to-end verification is pending: Playwright tests were unable to launch because the local Chromium executable is not installed. The unit suite and production build passed.
+
 ---
 
 ## Environment & Prerequisites Status
@@ -244,6 +255,8 @@
 ---
 
 ## Current Blockers / Open Items
-- None. Complete mock data elimination and authentic 3-role authentication are verified (126/126 passing tests, clean production build). System is fully operational against Supabase backend.
+- Browser E2E execution requires installing the Playwright Chromium browser on the development machine. The E2E run stopped before test execution because that browser binary is absent; the test cases were refreshed for current authentication and PWA behavior.
+- The app shell can reopen offline, but server-backed authentication, live room participation, and assessment records still require network access.
+- Current verification: production build passes without chunk-size warnings; 126/126 unit tests pass.
 
 

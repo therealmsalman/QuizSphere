@@ -17,5 +17,39 @@
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     min-height: 100vh;
     overflow-x: hidden;
+    background: var(--color-bg-primary);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  :focus-visible {
+    outline: 3px solid #2dd4bf;
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: #99f6e4;
+    color: #0f172a;
+  }
+}
+
+@layer components {
+  .surface-panel {
+    @apply rounded-2xl border border-navy-200/80 bg-white shadow-sm shadow-navy-900/[0.03] dark:border-navy-800 dark:bg-navy-900;
+  }
+
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-brand-300;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

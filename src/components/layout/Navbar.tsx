@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ThemeToggle } from '../common/ThemeToggle';
 import { Button } from '../common/Button';
 import { Badge } from '../common/Badge';
+import { InstallAppButton } from '../common/InstallAppButton';
 
 export const Navbar: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -13,9 +14,14 @@ export const Navbar: React.FC = () => {
 
   const navLinks = [
     { label: 'Home', path: '/' },
-    { label: 'Join Room', path: '/join' },
-    { label: 'Teacher Portal', path: '/dashboard' },
-    { label: 'Admin', path: '/admin' },
+    { label: 'Join room', path: '/join' },
+    ...(isAuthenticated && (role === 'teacher' || role === 'admin')
+      ? [
+          { label: 'Dashboard', path: '/dashboard' },
+          { label: 'Question banks', path: '/question-banks' },
+        ]
+      : []),
+    ...(isAuthenticated && role === 'admin' ? [{ label: 'Administration', path: '/admin' }] : []),
   ];
 
   return (
@@ -40,7 +46,8 @@ export const Navbar: React.FC = () => {
           {/* Desktop Navigation Links */}
           <div className="hidden md:flex items-center gap-1">
             {navLinks.map((link) => {
-              const isActive = location.pathname === link.path;
+              const isActive = location.pathname === link.path ||
+                (link.path !== '/' && location.pathname.startsWith(`${link.path}/`));
               return (
                 <Link
                   key={link.path}
@@ -59,6 +66,7 @@ export const Navbar: React.FC = () => {
 
           {/* Right Action Controls */}
           <div className="hidden md:flex items-center gap-3">
+            <InstallAppButton />
             <ThemeToggle />
 
             {isAuthenticated ? (
@@ -110,6 +118,7 @@ export const Navbar: React.FC = () => {
 
           {/* Mobile menu button */}
           <div className="flex md:hidden items-center gap-2">
+            <InstallAppButton compact />
             <ThemeToggle />
             <button
               onClick={() => setIsOpen(!isOpen)}
