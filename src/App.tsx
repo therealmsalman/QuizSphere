@@ -17,6 +17,7 @@ import { QuizEditorPage } from './pages/teacher/QuizEditorPage';
 import { QuestionBankPage } from './pages/teacher/QuestionBankPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { ExamErrorBoundary } from './components/common/ExamErrorBoundary';
 
 export const App: React.FC = () => {
   return (
@@ -24,7 +25,7 @@ export const App: React.FC = () => {
       <BrowserRouter>
         <Routes>
           {/* Focused distraction-free student examination arena */}
-          <Route path="/exam" element={<ExaminationPage />} />
+          <Route path="/exam" element={<ExamErrorBoundary><ExaminationPage /></ExamErrorBoundary>} />
 
           {/* Standard application layout routes */}
           <Route element={<AppLayout />}>
