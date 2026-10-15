@@ -99,6 +99,60 @@ export const ExaminationPage: React.FC = () => {
 
   const autosaveDebounceRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Browser back is also the Android hardware-back action in mobile browsers.
+  // Catch the history pop before React Router processes it, then ask whether
+  // the student really wants to leave the active attempt.
+  useEffect(() => {
+    if (attempt.status !== 'in_progress' || submissionResult) return;
+
+    const examUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const currentHistoryState = window.history.state;
+    window.history.replaceState(
+      { ...(currentHistoryState && typeof currentHistoryState === 'object' ? currentHistoryState : {}), quizsphereExamGuard: true },
+      '',
+      examUrl
+    );
+
+    const guardExamBackNavigation = (event: PopStateEvent) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      window.history.pushState({ quizsphereExamGuard: true }, '', examUrl);
+
+      const shouldLeave = window.confirm(
+        'Leave this assessment? Your answers are autosaved, but leaving will exit the active exam. Press Cancel to continue.'
+      );
+      if (shouldLeave) {
+        window.removeEventListener('popstate', guardExamBackNavigation, true);
+        window.history.back();
+      }
+    };
+
+    window.addEventListener('popstate', guardExamBackNavigation, true);
+    return () => window.removeEventListener('popstate', guardExamBackNavigation, true);
+  }, [attempt.status, submissionResult]);
+
+  // A post-exam or teacher-triggered release can happen after this student
+  // submits. Refresh the result record so the completed screen updates without
+  // requiring the student to leave and rejoin.
+  useEffect(() => {
+    if (!submissionResult || submissionResult.is_released_to_student) return;
+
+    let isCurrent = true;
+    const refreshReleasedResult = async () => {
+      const refreshed = await sessionService.getResultByAttemptId(attempt.id).catch(() => null);
+      if (isCurrent && refreshed?.is_released_to_student) {
+        setSubmissionResult(refreshed);
+      }
+    };
+
+    void refreshReleasedResult();
+    const interval = setInterval(() => void refreshReleasedResult(), 3000);
+    return () => {
+      isCurrent = false;
+      clearInterval(interval);
+    };
+  }, [attempt.id, submissionResult]);
+
   // 1. Polling for waiting room status & teacher question stepping
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
@@ -173,13 +227,30 @@ export const ExaminationPage: React.FC = () => {
 
       autosaveDebounceRef.current = setTimeout(async () => {
         try {
-          const isArray = Array.isArray(answerVal);
-          const isNum = typeof answerVal === 'string' && !isNaN(parseFloat(answerVal));
+          const question = questions.find((item) => item.id === questionId);
+          const isChoiceQuestion = Boolean(question && [
+            'single_choice',
+            'multiple_select',
+            'true_false',
+            'image_based',
+            'clinical_case',
+          ].includes(question.type));
+          const isNumericQuestion = question?.type === 'numeric';
+          const textValue = typeof answerVal === 'string' ? answerVal : undefined;
+          const parsedNumber = isNumericQuestion && textValue?.trim()
+            ? Number(textValue.trim())
+            : undefined;
 
           await sessionService.autosaveAnswer(attempt.id, questionId, {
-            selected_option_ids: isArray ? answerVal : typeof answerVal === 'string' && !isNum ? [answerVal] : [],
-            text_response: typeof answerVal === 'string' && !isArray ? answerVal : undefined,
-            numeric_response: isNum ? parseFloat(answerVal as string) : undefined,
+            selected_option_ids: isChoiceQuestion
+              ? Array.isArray(answerVal) ? answerVal : textValue ? [textValue] : []
+              : [],
+            text_response: question && ['short_answer', 'fill_in_the_blank'].includes(question.type)
+              ? textValue
+              : undefined,
+            numeric_response: parsedNumber !== undefined && Number.isFinite(parsedNumber)
+              ? parsedNumber
+              : undefined,
             is_flagged_for_review: isFlagged,
           });
           setAutosaveIndicator('saved');
@@ -189,7 +260,7 @@ export const ExaminationPage: React.FC = () => {
         }
       }, 800);
     },
-    [attempt.id, session.room_code, selectedAnswers, flaggedQuestions]
+    [attempt.id, session.room_code, selectedAnswers, flaggedQuestions, questions]
   );
 
   const handleSelectOption = (questionId: string, optionId: string, isMultiple = false) => {

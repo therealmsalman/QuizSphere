@@ -559,6 +559,21 @@ export const sessionService = {
     if (!updated) {
       throw new Error(`Session ${sessionId} not found after update.`);
     }
+
+    if (status === 'completed') {
+      const { data: quizData, error: quizError } = await supabase
+        .from('quizzes')
+        .select('feedback_release')
+        .eq('id', updated.quiz_id)
+        .maybeSingle();
+      if (quizError) {
+        throw new Error(`Session ended, but its result release setting could not be loaded: ${quizError.message}`);
+      }
+      if (quizData?.feedback_release === 'post_exam') {
+        await this.releaseSessionResults(sessionId, true);
+      }
+    }
+
     return updated;
   },
 

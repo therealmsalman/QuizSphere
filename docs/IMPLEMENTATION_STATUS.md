@@ -3,6 +3,7 @@
 *Last Updated: 2026-10-15*
 
 ## Latest Fix
+- Added an in-progress exam history guard so Android and browser back ask before leaving; cancel keeps the student in the exam, and submitted attempts no longer show the guard.
 - Serialized quiz editor autosaves so overlapping database writes cannot race an imported multi-question bank with an older partial draft.
 - New quiz drafts now start empty instead of pre-saving a sample question that conflicts with imported question order; save failures display the database error to make recovery clear.
 - Rebuilt saved grading keys from current correct options to prevent stale option IDs after JSON import from marking correct answers wrong; persisted text/numeric rubric data; imports now reject objective questions without explicit correct options; clarified failed-score labels so they no longer imply teacher review is required.

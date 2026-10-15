@@ -646,9 +646,9 @@ export const QuizEditorPage: React.FC = () => {
                   }
                   className="w-full rounded-lg border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-900 py-2 px-3 text-sm text-navy-900 dark:text-navy-50"
                 >
-                  <option value="immediate_score">Immediate Scorecard upon Submission</option>
-                  <option value="post_exam">Post-Exam Release with Answer Explanations</option>
-                  <option value="manual_release">Manual Release by Teacher Only</option>
+                  <option value="immediate_score">Show score immediately after submission</option>
+                  <option value="post_exam">Show scores when the teacher ends the session</option>
+                  <option value="manual_release">Keep scores hidden until the teacher releases them</option>
                 </select>
               </div>
 

@@ -257,6 +257,8 @@ export const TeacherDashboardPage: React.FC = () => {
       setTimeout(() => setStatusMessage(null), 3000);
     } catch (err) {
       console.error(err);
+      setStatusMessage((err as Error).message || 'Could not update the session.');
+      setTimeout(() => setStatusMessage(null), 5000);
     }
   };
 
