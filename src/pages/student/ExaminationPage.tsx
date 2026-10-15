@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useLocation, Link } from 'react-router-dom';
+import { useLocation, Link, useNavigate } from 'react-router-dom';
 import {
   Clock,
   Flag,
@@ -23,6 +23,7 @@ import { sessionService, JoinSessionResponse, StudentAnswerPayload } from '../..
 
 export const ExaminationPage: React.FC = () => {
   const location = useLocation();
+  const navigate = useNavigate();
 
   // Location state from StudentJoinPage joinLiveSession
   const joinState = location.state as JoinSessionResponse | undefined;
@@ -94,6 +95,7 @@ export const ExaminationPage: React.FC = () => {
 
   const [autosaveIndicator, setAutosaveIndicator] = useState<'saved' | 'saving' | 'error'>('saved');
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
+  const [isLeaveExamModalOpen, setIsLeaveExamModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionResult, setSubmissionResult] = useState<Result | null>(null);
 
@@ -101,37 +103,33 @@ export const ExaminationPage: React.FC = () => {
   const queuedAnswerPayloadsRef = useRef<Map<string, StudentAnswerPayload>>(new Map());
   const activeAnswerWritesRef = useRef<Map<string, Promise<void>>>(new Map());
 
-  // Browser back is also the Android hardware-back action in mobile browsers.
-  // Catch the history pop before React Router processes it, then ask whether
-  // the student really wants to leave the active attempt.
+  // Android browser/hardware back emits popstate. Keep a guard entry on the
+  // history stack so a back press opens our in-app confirmation instead of
+  // immediately leaving the exam. Native confirm dialogs are unreliable in
+  // some Android browsers and installed PWAs.
   useEffect(() => {
     if (attempt.status !== 'in_progress' || submissionResult) return;
 
     const examUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    const currentHistoryState = window.history.state;
-    window.history.replaceState(
-      { ...(currentHistoryState && typeof currentHistoryState === 'object' ? currentHistoryState : {}), quizsphereExamGuard: true },
-      '',
-      examUrl
-    );
+    const addGuardEntry = () => window.history.pushState({ quizsphereExamGuard: true }, '', examUrl);
+    addGuardEntry();
 
     const guardExamBackNavigation = (event: PopStateEvent) => {
-      event.preventDefault();
+      // React Router also listens for popstate; stop it from committing the
+      // browser's back navigation before the student confirms leaving.
       event.stopImmediatePropagation();
-      window.history.pushState({ quizsphereExamGuard: true }, '', examUrl);
-
-      const shouldLeave = window.confirm(
-        'Leave this assessment? Your answers are autosaved, but leaving will exit the active exam. Press Cancel to continue.'
-      );
-      if (shouldLeave) {
-        window.removeEventListener('popstate', guardExamBackNavigation, true);
-        window.history.back();
-      }
+      addGuardEntry();
+      setIsLeaveExamModalOpen(true);
     };
 
     window.addEventListener('popstate', guardExamBackNavigation, true);
     return () => window.removeEventListener('popstate', guardExamBackNavigation, true);
   }, [attempt.status, submissionResult]);
+
+  const leaveExam = () => {
+    setIsLeaveExamModalOpen(false);
+    navigate('/join', { replace: true });
+  };
 
   async function persistQueuedAnswer(questionId: string): Promise<void> {
     const activeWrite = activeAnswerWritesRef.current.get(questionId);
@@ -857,6 +855,28 @@ export const ExaminationPage: React.FC = () => {
               rightIcon={<Send className="h-4 w-4" />}
             >
               {isSubmitting ? 'Grading & Submitting...' : 'Yes, Finalize Submission'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={isLeaveExamModalOpen}
+        onClose={() => setIsLeaveExamModalOpen(false)}
+        title="Leave this exam?"
+        description="Your saved answers will remain recorded."
+        maxWidth="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-navy-600 dark:text-navy-300">
+            You are in the middle of an assessment. Do you want to leave the exam now?
+          </p>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="ghost" size="sm" onClick={() => setIsLeaveExamModalOpen(false)}>
+              Stay in exam
+            </Button>
+            <Button variant="primary" size="sm" onClick={leaveExam}>
+              Leave exam
             </Button>
           </div>
         </div>
