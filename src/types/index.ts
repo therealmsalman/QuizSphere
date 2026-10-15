@@ -292,6 +292,7 @@ export interface StudentMatrixRow {
   student_name: string;
   student_id?: string;
   attempt_id?: string;
+  attempt_number?: number;
   status: AttemptStatus | 'joined';
   total_score: number;
   max_possible_score: number;

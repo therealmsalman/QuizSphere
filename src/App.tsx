@@ -15,6 +15,7 @@ import { ResultsPage } from './pages/student/ResultsPage';
 import { TeacherDashboardPage } from './pages/teacher/TeacherDashboardPage';
 import { QuizEditorPage } from './pages/teacher/QuizEditorPage';
 import { QuestionBankPage } from './pages/teacher/QuestionBankPage';
+import { TeacherHistoryPage } from './pages/teacher/TeacherHistoryPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ExamErrorBoundary } from './components/common/ExamErrorBoundary';
@@ -103,6 +104,16 @@ export const App: React.FC = () => {
                 <ProtectedRoute>
                   <RequireRole allowedRoles={['teacher', 'admin']}>
                     <TeacherDashboardPage />
+                  </RequireRole>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teacher/history"
+              element={
+                <ProtectedRoute>
+                  <RequireRole allowedRoles={['teacher', 'admin']}>
+                    <TeacherHistoryPage />
                   </RequireRole>
                 </ProtectedRoute>
               }

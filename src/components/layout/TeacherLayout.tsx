@@ -7,6 +7,7 @@ import {
   Users,
   PlusCircle,
   Sparkles,
+  History,
 } from 'lucide-react';
 
 interface TeacherLayoutProps {
@@ -22,6 +23,7 @@ export const TeacherLayout: React.FC<TeacherLayoutProps> = ({ children }) => {
     { label: 'Create Quiz', path: '/quizzes/new', icon: PlusCircle },
     { label: 'Question Bank', path: '/question-banks', icon: Database },
     { label: 'Class Management', path: '/classes', icon: Users },
+    { label: 'Quiz History', path: '/teacher/history', icon: History },
   ];
 
   return (

@@ -497,12 +497,12 @@ export const ResultsPage: React.FC = () => {
 
                       return (
                         <tr
-                          key={row.participant_id}
+                          key={row.attempt_id || row.participant_id}
                           className="hover:bg-navy-50/60 dark:hover:bg-navy-900/40 transition-colors"
                         >
                           <td className="py-3 px-4 font-bold text-navy-900 dark:text-white">
                             <div className="flex items-center gap-2">
-                              <span>{displayName}</span>
+                              <span>{displayName}{row.attempt_number ? ` · Attempt ${row.attempt_number}` : ''}</span>
                               <Badge
                                 variant={row.passed ? 'success' : 'danger'}
                                 size="sm"
@@ -666,8 +666,8 @@ export const ResultsPage: React.FC = () => {
               className="px-3 py-1.5 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-xs font-bold text-navy-900 dark:text-white"
             >
               {analytics.matrix.map((row, idx) => (
-                <option key={row.participant_id} value={idx}>
-                  {row.student_name} ({row.percentage}% • {row.passed ? 'Passed' : 'Not passed'})
+                <option key={row.attempt_id || row.participant_id} value={idx}>
+                  {row.student_name}{row.attempt_number ? ` · Attempt ${row.attempt_number}` : ''} ({row.percentage}% • {row.passed ? 'Passed' : 'Not passed'})
                 </option>
               ))}
             </select>

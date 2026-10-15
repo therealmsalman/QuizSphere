@@ -1,5 +1,6 @@
 import {
   Answer,
+  Attempt,
   Result,
   Quiz,
   SessionAnalytics,
@@ -43,53 +44,62 @@ export const analyticsService = {
 
     // Collect all answers for each attempt
     for (const p of participants) {
-      const att = attempts.find((a) => a.participant_id === p.id);
-      const res = att ? results.find((r) => r.attempt_id === att.id) : undefined;
-      const ansList: Answer[] = att ? await sessionService.getAnswersForAttempt(att.id) : [];
+      const participantAttempts = attempts.filter((attempt) => attempt.participant_id === p.id);
+      const attemptsToShow: Array<Attempt | undefined> = participantAttempts.length
+        ? participantAttempts
+        : [undefined];
 
-      const answersMap: Record<string, StudentMatrixAnswerCell> = {};
-      (quiz.questions || []).forEach((q) => {
-        const found = ansList.find((a) => a.question_id === q.id);
-        answersMap[q.id] = {
-          answer_id: found ? found.id : `ans-${att?.id || 'pending'}-${q.id}`,
-          question_id: q.id,
-          is_correct: found?.is_correct,
-          is_partial: found?.is_partial,
-          is_unanswered: found ? found.is_unanswered : true,
-          is_manually_graded: found?.is_manually_graded,
-          manual_score: found?.manual_score,
-          manual_feedback: found?.manual_feedback,
-          score_awarded: found ? found.score_awarded ?? 0 : 0,
-          max_marks: q.marks,
-          selected_option_ids: found?.selected_option_ids,
-          text_response: found?.text_response,
-          numeric_response: found?.numeric_response,
-          matching_pairs: found?.matching_pairs,
-        };
-      });
+      for (const att of attemptsToShow) {
+        const res = att ? results.find((result) => result.attempt_id === att.id) : undefined;
+        const ansList: Answer[] = att ? await sessionService.getAnswersForAttempt(att.id) : [];
 
-      const isSubmitted = att?.status === 'submitted' || att?.status === 'graded';
-      if (isSubmitted && res) {
-        submittedCount++;
-        totalScoreSum += res.total_score;
-        percentages.push(res.percentage);
-        if (res.passed) passedCount++;
-        if (res.duration_seconds) durationSum += res.duration_seconds;
+        const answersMap: Record<string, StudentMatrixAnswerCell> = {};
+        (quiz.questions || []).forEach((q) => {
+          const found = ansList.find((answer) => answer.question_id === q.id);
+          answersMap[q.id] = {
+            answer_id: found ? found.id : `ans-${att?.id || 'pending'}-${q.id}`,
+            question_id: q.id,
+            is_correct: found?.is_correct,
+            is_partial: found?.is_partial,
+            is_unanswered: found ? found.is_unanswered : true,
+            is_manually_graded: found?.is_manually_graded,
+            manual_score: found?.manual_score,
+            manual_feedback: found?.manual_feedback,
+            score_awarded: found ? found.score_awarded ?? 0 : 0,
+            max_marks: q.marks,
+            selected_option_ids: found?.selected_option_ids,
+            text_response: found?.text_response,
+            numeric_response: found?.numeric_response,
+            matching_pairs: found?.matching_pairs,
+          };
+        });
+
+        const isSubmitted = att?.status === 'submitted' || att?.status === 'graded';
+        if (isSubmitted && res) {
+          submittedCount++;
+          totalScoreSum += res.total_score;
+          percentages.push(res.percentage);
+          if (res.passed) passedCount++;
+          if (res.duration_seconds) durationSum += res.duration_seconds;
+        }
+
+        matrixRows.push({
+          participant_id: p.id,
+          student_name: p.student_name,
+          student_id: p.student_id,
+          attempt_id: att?.id,
+          attempt_number: att?.attempt_number,
+          status: att ? att.status : 'joined',
+          total_score: res ? res.total_score : 0,
+          max_possible_score: res ? res.max_possible_score : 0,
+          percentage: res ? res.percentage : 0,
+          passed: res ? res.passed : false,
+          duration_seconds: res?.duration_seconds ?? att?.duration_seconds,
+          submitted_at: att?.submitted_at,
+          is_released_to_student: res ? res.is_released_to_student : false,
+          answers: answersMap,
+        });
       }
-
-      matrixRows.push({
-        participant_id: p.id,
-        student_name: p.student_name,
-        attempt_id: att?.id,
-        status: att ? att.status : 'joined',
-        total_score: res ? res.total_score : 0,
-        max_possible_score: res ? res.max_possible_score : 0,
-        percentage: res ? res.percentage : 0,
-        passed: res ? res.passed : false,
-        duration_seconds: res?.duration_seconds,
-        is_released_to_student: res ? res.is_released_to_student : false,
-        answers: answersMap,
-      });
     }
 
     // 4. Calculate Aggregate Metrics
@@ -244,7 +254,10 @@ export const analyticsService = {
 
     const headers = [
       '"Student Name"',
+      '"Student ID"',
+      '"Attempt Number"',
       '"Status"',
+      '"Submitted At"',
       '"Total Score"',
       '"Max Possible"',
       '"Percentage"',
@@ -270,7 +283,10 @@ export const analyticsService = {
 
       return [
         `"${row.student_name.replace(/"/g, '""')}"`,
+        `"${(row.student_id || '').replace(/"/g, '""')}"`,
+        `"${row.attempt_number ?? ''}"`,
         `"${row.status}"`,
+        `"${row.submitted_at ? new Date(row.submitted_at).toISOString() : ''}"`,
         `"${row.total_score}"`,
         `"${row.max_possible_score}"`,
         `"${row.percentage}%"`,

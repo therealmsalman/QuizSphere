@@ -137,6 +137,41 @@ export const sessionService = {
     };
   },
 
+  /** Lists every live session owned by a teacher, including completed and archived rooms. */
+  async getSessionsForTeacher(teacherId: string): Promise<LiveSession[]> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
+    }
+
+    const { data, error } = await supabase
+      .from('live_sessions')
+      .select('*')
+      .eq('teacher_id', teacherId)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`Failed to load quiz session history: ${error.message}`);
+    }
+
+    return (data || []).map((row) => ({
+      id: row.id,
+      room_code: row.room_code,
+      teacher_id: row.teacher_id,
+      quiz_id: row.quiz_id,
+      class_id: row.class_id ?? undefined,
+      mode: row.mode as SessionMode,
+      status: row.status as SessionStatus,
+      current_question_index: row.current_question_index,
+      allow_guest_join: row.allow_guest_join,
+      require_waiting_room: row.require_waiting_room,
+      is_locked: row.is_locked,
+      started_at: row.started_at ?? undefined,
+      ended_at: row.ended_at ?? undefined,
+      expires_at: row.expires_at ?? undefined,
+      created_at: row.created_at,
+    }));
+  },
+
   /**
    * Student joins live session via room code.
    * Handles duplicate join, reconnection, waiting room gate, and returns sanitized questions.
