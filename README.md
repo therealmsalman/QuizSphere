@@ -17,6 +17,7 @@
 - 📊 **Real-Time Live Classroom Monitor:** A live 2D grid matrix (Students $\times$ Questions) updating in real-time via Supabase Realtime channels as students respond.
 - 🎓 **Frictionless Student Experience:** Instant join via alphanumeric room codes (e.g. `QUIZ89`) with no mandatory registration barrier for quick formative checks.
 - 📣 **Configurable Score Release:** Show scores at submission, automatically when the teacher ends the room, or only after an explicit teacher release.
+- 🔀 **Question & Option Shuffling:** Teacher-enabled shuffle settings randomize quiz order per live session and option order per student attempt, while keeping session question progression aligned and reconnect order stable.
 - ↩️ **Protected Active Attempts:** Android hardware back and browser back ask for confirmation before leaving an in-progress exam; students can cancel and continue.
 - 🔒 **Zero-Trust Security & Integrity:** Answer keys are strictly hidden from students before submission. Correct-option IDs are rebuilt from the saved quiz options, and grading, scores, and time-checks are computed by authoritative PostgreSQL stored procedures.
 - 🛠️ **Administrator Portal:** User role assignment, global room oversight, audit logging, and platform metrics.

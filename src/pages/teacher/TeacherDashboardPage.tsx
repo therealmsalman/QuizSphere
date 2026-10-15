@@ -37,6 +37,7 @@ import { questionBankService } from '../../services/questionBankService';
 import { useAuth } from '../../context/AuthContext';
 import { Quiz, LiveSession, Participant, SessionMode, SessionStatus, ClassGroup } from '../../types';
 import { supabase } from '../../lib/supabase';
+import { deterministicShuffle } from '../../lib/deterministicShuffle';
 
 export const TeacherDashboardPage: React.FC = () => {
   const { profile } = useAuth();
@@ -358,8 +359,12 @@ export const TeacherDashboardPage: React.FC = () => {
     ? quizzes.find((q) => q.id === activeSession.quiz_id)
     : null;
   const totalQuestionsInSession = activeQuizForSession?.questions?.length || 5;
-  const currentQuestionPrompt =
-    activeQuizForSession?.questions?.[activeSession?.current_question_index || 0]?.prompt;
+  const questionsInSessionOrder = activeQuizForSession?.questions
+    ? activeQuizForSession.settings.shuffle_questions && activeSession
+      ? deterministicShuffle(activeQuizForSession.questions, `${activeSession.id}:questions`)
+      : activeQuizForSession.questions
+    : [];
+  const currentQuestionPrompt = questionsInSessionOrder[activeSession?.current_question_index || 0]?.prompt;
 
   const pendingParticipants = participants.filter((p) => !p.is_approved);
   const approvedParticipants = participants.filter((p) => p.is_approved);

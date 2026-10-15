@@ -10,6 +10,7 @@ import {
   Question,
 } from '../types';
 import { quizService } from './quizService';
+import { deterministicShuffle } from '../lib/deterministicShuffle';
 
 export interface JoinSessionResponse {
   session: LiveSession;
@@ -193,13 +194,27 @@ export const sessionService = {
       };
     });
 
-    const questions = ((qData as unknown as Question[]) || []).map((q) => ({
+    let questions = ((qData as unknown as Question[]) || []).map((q) => ({
       ...q,
       options: q.options?.map((opt) => ({
         ...opt,
         is_correct: undefined, // Shielded
       })),
     }));
+
+    const shuffleQuestions = raw.shuffle_questions === true;
+    const shuffleOptions = raw.shuffle_options === true;
+    if (shuffleOptions) {
+      questions = questions.map((question) => ({
+        ...question,
+        options: question.options
+          ? deterministicShuffle(question.options, `${attemptId}:${question.id}:options`)
+          : question.options,
+      }));
+    }
+    if (shuffleQuestions) {
+      questions = deterministicShuffle(questions, `${sessionId}:questions`);
+    }
 
     return {
       session: {
