@@ -19,6 +19,7 @@
 - 🎓 **Frictionless Student Experience:** Instant join via alphanumeric room codes (e.g. `QUIZ89`) with no mandatory registration barrier for quick formative checks; signed-in students can review their past assessment attempts and released scores from the join portal.
 - 📣 **Configurable Score Release:** Show scores at submission, automatically when the teacher ends the room, or only after an explicit teacher release.
 - ⏳ **Live Result Readiness:** After submission, students see a waiting state while the app checks for their released score and question review, instead of a misleading withheld-results message.
+- 📝 **Timed Exam Start:** Students review assessment details and acknowledge instructions before starting; the server records the start once and provides the remaining time on reconnection.
 - 🧾 **Student Scorecard:** After score release, students see their marks, percentage, pass status, and question-by-question correctness, earned marks, submitted responses, and available explanations.
 - 🔀 **Question & Option Shuffling:** Teacher-enabled shuffle settings randomize quiz order per live session and option order per student attempt, while keeping session question progression aligned and reconnect order stable.
 - ↩️ **Protected Active Attempts:** Android hardware back and browser back ask for confirmation before leaving an in-progress exam; students can cancel and continue.

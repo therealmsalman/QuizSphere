@@ -2,6 +2,12 @@
 
 *Last Updated: 2026-10-15*
 
+## Latest Fix — Student Exam Start RPC
+- Added migration `20261015000016_student_assessment_start_rpc.sql` to resolve the missing `public.start_student_assessment(p_attempt_id, p_participant_id)` RPC. It starts an approved student's exam timer once on the server, preserves the same start time on rejoin, enforces active-session/participant checks, and returns remaining time bounded by the session deadline.
+- Updated `join_live_session` in that migration to return the assessment details required by the student preflight screen and the server-calculated remaining time on refresh.
+- The migration is in the repository and has not been applied to the hosted Supabase database. Apply pending migrations, then reload the PostgREST schema cache if it does not refresh automatically.
+- Verification: frontend production build passes; hosted RPC availability requires applying the migration.
+
 ## Latest Fix
 - Fixed option-answer autosaving to use question type instead of parsing option UUIDs as numbers; isolated debounce by question and flushes queued answers before grading. Added functional immediate, post-session, and manual result-release modes plus a participant-scoped released-result RPC in migration `20261015000012`.
 - Added an in-progress exam history guard so Android and browser back ask before leaving; cancel keeps the student in the exam, and submitted attempts no longer show the guard.
