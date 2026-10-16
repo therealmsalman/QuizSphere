@@ -26,6 +26,7 @@ export interface JoinSessionResponse {
     topic?: string;
     difficulty: 'easy' | 'medium' | 'hard';
     timeLimitMinutes: number;
+    allowPreviousEditing: boolean;
   };
   hasStarted: boolean;
   remainingSeconds: number;
@@ -258,6 +259,15 @@ export const sessionService = {
     const sessionId = raw.session_id as string;
     const attemptId = raw.attempt_id as string;
 
+    const { data: policyData, error: policyError } = await supabase.rpc('get_student_assessment_policy', {
+      p_attempt_id: attemptId,
+      p_participant_id: raw.participant_id as string,
+    });
+    if (policyError || !policyData) {
+      throw new Error(`Failed to load assessment rules: ${policyError?.message || 'No policy was returned.'}`);
+    }
+    const policy = policyData as Record<string, unknown>;
+
     // Fetch sanitized questions via RPC (Zero answer key leakage)
     const { data: qData, error: qError } = await supabase.rpc('get_session_sanitized_questions', {
       p_session_id: sessionId,
@@ -306,7 +316,11 @@ export const sessionService = {
       }));
     }
     if (shuffleQuestions) {
-      questions = deterministicShuffle(questions, `${sessionId}:questions`);
+      // Teacher-paced delivery shares one order so the teacher's question
+      // pointer matches the room. Student-paced/practice attempts get their
+      // own stable sequence keyed by the unique attempt ID.
+      const questionOrderSeed = raw.mode === 'teacher_paced' ? sessionId : attemptId;
+      questions = deterministicShuffle(questions, `${questionOrderSeed}:questions`);
     }
 
     return {
@@ -348,6 +362,7 @@ export const sessionService = {
         topic: (raw.quiz_topic as string | null) ?? undefined,
         difficulty: (raw.quiz_difficulty as 'easy' | 'medium' | 'hard') || 'medium',
         timeLimitMinutes: Number(raw.time_limit_minutes) || 20,
+        allowPreviousEditing: policy.allow_previous_editing !== false,
       },
       hasStarted: Boolean(raw.has_started),
       remainingSeconds: Number.isFinite(Number(raw.remaining_seconds))

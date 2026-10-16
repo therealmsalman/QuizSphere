@@ -22,6 +22,12 @@
 - Guest reconnection now uses a browser-tab token; authenticated students reconnect by account ID. Separate students may use the same display name without sharing an attempt. The old two-argument RPC remains available for clients that have not refreshed.
 - Apply migration 18 to Supabase before relying on duplicate-name joins in the deployed app.
 
+## Assessment Navigation and Shuffle Enforcement
+- Added migration `20261015000019_student_assessment_navigation_policy.sql` so student join loads the quiz's `allow_previous_editing` setting through a participant-scoped RPC.
+- When revisiting is disabled, the previous-question control is disabled and the student's current position is retained across a page refresh in the same tab.
+- Student-paced and practice question sequences now vary per attempt; teacher-paced sequences remain aligned to the teacher's session pointer. The shuffle utility prevents an enabled shuffle from accidentally leaving a multi-item list unchanged.
+- Shuffle settings continue to be read from `join_live_session`; migration 18 is required for the join-token signature and migration 16 returns shuffle flags.
+
 ## Latest Fix
 - Fixed option-answer autosaving to use question type instead of parsing option UUIDs as numbers; isolated debounce by question and flushes queued answers before grading. Added functional immediate, post-session, and manual result-release modes plus a participant-scoped released-result RPC in migration `20261015000012`.
 - Added an in-progress exam history guard so Android and browser back ask before leaving; cancel keeps the student in the exam, and submitted attempts no longer show the guard.

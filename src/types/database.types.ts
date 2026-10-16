@@ -759,6 +759,13 @@ export interface Database {
         };
         Returns: Json;
       };
+      get_student_assessment_policy: {
+        Args: {
+          p_attempt_id: string;
+          p_participant_id: string;
+        };
+        Returns: Json;
+      };
       get_session_sanitized_questions: {
         Args: {
           p_session_id: string;

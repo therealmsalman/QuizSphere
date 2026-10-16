@@ -58,7 +58,13 @@ export const ExaminationPage: React.FC = () => {
   const [participant, setParticipant] = useState<Participant>(joinState.participant);
   const [attempt, setAttempt] = useState<Attempt>(joinState.attempt);
   const [questions] = useState<Question[]>(joinState.questions || []);
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const questionPositionKey = `quizsphere-question-position-${joinState.attempt.id}`;
+  const [currentIndex, setCurrentIndex] = useState(() => {
+    const savedIndex = Number(sessionStorage.getItem(questionPositionKey));
+    return Number.isInteger(savedIndex) && savedIndex >= 0 && savedIndex < joinState.questions.length
+      ? savedIndex
+      : 0;
+  });
   const [hasStartedExam, setHasStartedExam] = useState(joinState.hasStarted);
   const [acknowledgmentChecked, setAcknowledgmentChecked] = useState(false);
   const [isStartingExam, setIsStartingExam] = useState(false);
@@ -98,6 +104,10 @@ export const ExaminationPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionResult, setSubmissionResult] = useState<Result | null>(null);
   const [releasedReview, setReleasedReview] = useState<ReleasedAttemptReview | null>(null);
+
+  useEffect(() => {
+    sessionStorage.setItem(questionPositionKey, String(currentIndex));
+  }, [currentIndex, questionPositionKey]);
 
   const autosaveDebounceRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const queuedAnswerPayloadsRef = useRef<Map<string, StudentAnswerPayload>>(new Map());
@@ -414,6 +424,12 @@ export const ExaminationPage: React.FC = () => {
 
   const currentQ = questions[currentIndex];
   const isTeacherPaced = session.mode === 'teacher_paced';
+  const allowPreviousEditing = joinState.assessment.allowPreviousEditing;
+  const goToQuestion = (index: number) => {
+    const boundedIndex = Math.max(0, Math.min(index, questions.length - 1));
+    sessionStorage.setItem(questionPositionKey, String(boundedIndex));
+    setCurrentIndex(boundedIndex);
+  };
   const answeredCount = Object.keys(selectedAnswers).filter((k) => {
     const val = selectedAnswers[k];
     return Array.isArray(val) ? val.length > 0 : Boolean(val);
@@ -951,8 +967,10 @@ export const ExaminationPage: React.FC = () => {
           <Button
             variant="outline"
             size="md"
-            onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
-            disabled={currentIndex === 0 || isTeacherPaced}
+            onClick={() => {
+              if (allowPreviousEditing) goToQuestion(currentIndex - 1);
+            }}
+            disabled={currentIndex === 0 || isTeacherPaced || !allowPreviousEditing}
             leftIcon={<ChevronLeft className="h-4 w-4" />}
           >
             Previous
@@ -963,7 +981,7 @@ export const ExaminationPage: React.FC = () => {
             size="md"
             onClick={() => {
               if (currentIndex < questions.length - 1) {
-                setCurrentIndex((prev) => prev + 1);
+                goToQuestion(currentIndex + 1);
               } else {
                 setIsSubmitModalOpen(true);
               }

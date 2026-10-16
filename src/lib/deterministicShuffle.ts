@@ -18,5 +18,12 @@ export function deterministicShuffle<T>(items: T[], seedText: string): T[] {
     const swapIndex = Math.floor(random() * (index + 1));
     [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex]!, shuffled[index]!];
   }
+
+  // A shuffle toggle should visibly take effect for any list with multiple
+  // items. A random permutation can otherwise accidentally equal the source.
+  if (shuffled.length > 1 && shuffled.every((item, index) => item === items[index])) {
+    shuffled.push(shuffled.shift()!);
+  }
+
   return shuffled;
 }
