@@ -80,6 +80,7 @@ export const QuizEditorPage: React.FC = () => {
   // Autosave and Loading State
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [isPublishing, setIsPublishing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const hasInitialized = useRef(false);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -146,6 +147,12 @@ export const QuizEditorPage: React.FC = () => {
   // 2. Perform Save
   const performSave = useCallback(
     async (publishStatus?: boolean) => {
+      // A queued debounce save always writes a draft. Cancel it when the user
+      // explicitly publishes so it cannot run afterward and unpublish the quiz.
+      if (publishStatus !== undefined && saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current);
+        saveTimeoutRef.current = null;
+      }
       const saveOperation = saveQueueRef.current.catch(() => undefined).then(async () => {
         setSaveStatus('saving');
         setSaveError(null);
@@ -548,12 +555,19 @@ export const QuizEditorPage: React.FC = () => {
               variant="primary"
               size="sm"
               leftIcon={<Save className="h-4 w-4" />}
+              isLoading={isPublishing}
+              disabled={isPublishing}
               onClick={async () => {
-                const saved = await performSave(true);
-                if (saved) navigate('/quizzes');
+                setIsPublishing(true);
+                try {
+                  const saved = await performSave(true);
+                  if (saved) navigate('/quizzes');
+                } finally {
+                  setIsPublishing(false);
+                }
               }}
             >
-              Save &amp; Publish
+              {isPublishing ? 'Saving & Publishing…' : 'Save & Publish'}
             </Button>
           </div>
         </div>

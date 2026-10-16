@@ -8,7 +8,7 @@
 
 - 👨‍🏫 **Teacher Command Center:** Author rich quizzes with 9 question types, manage categorized question banks, launch live rooms, and view deep analytics.
 - 📝 **9 Interactive Question Types:** Single Choice, Multiple Select (partial credit & negative marking), True/False, Short Answer, Fill in the Blank, Numeric (with precision tolerance $\pm$), Matching pairs, Image-based diagrams, and Clinical Case scenarios.
-- 💾 **Studio Autosaving & Data Portability:** Debounced, serialized draft saves keep imported and edited question sets from racing each other; includes question reordering, duplicate/archive assessments, and schema-validated JSON import and export.
+- 💾 **Studio Autosaving & Data Portability:** Debounced, serialized draft saves and batched question/option/key writes support large imports without hundreds of sequential requests; includes question reordering, duplicate/archive assessments, and schema-validated JSON import and export.
 - 📚 **Standardized Question Banks:** Curate reusable items organized by academic discipline, subject, topic, and difficulty, and import directly into quizzes.
 - 🗂️ **Complete Teacher Quiz History:** Browse active and archived quizzes, every launched room and its participants, attempts, released grades, question-by-question responses, and downloadable session reports; retakes are tracked separately.
 - 🚀 **Three Assessment Delivery Modes:**

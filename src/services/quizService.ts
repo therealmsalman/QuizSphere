@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { Quiz, Question, QuestionOption, QuestionGradingKey, QuizSettings } from '../types';
+import type { Json } from '../types/database.types';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -291,93 +292,112 @@ export const quizService = {
       throw new Error(`Failed to save quiz: ${quizUpsertError.message}`);
     }
 
-    // Persist questions, options, and grading keys
-    for (let i = 0; i < payload.questions!.length; i++) {
-      const q = payload.questions![i]!;
-      const qId = toDatabaseUuid(q.id);
-      q.id = qId;
+    // Prepare every row first, then write in three bulk requests. This keeps
+    // large JSON imports (for example, a 120-question bank) from creating
+    // hundreds of sequential network round trips.
+    const questionRows: Array<{
+      id: string;
+      quiz_id: string;
+      order_index: number;
+      type: Question['type'];
+      prompt: string;
+      clinical_scenario: string | null;
+      explanation: string | null;
+      marks: number;
+      negative_marks: number;
+      allow_partial_credit: boolean;
+      time_limit_seconds: number | null;
+      media_url: string | null;
+      metadata: Json;
+      updated_at: string;
+    }> = [];
+    const optionRows: Array<{
+      id: string;
+      question_id: string;
+      order_index: number;
+      option_text: string;
+      media_url: string | null;
+    }> = [];
+    const gradingKeyRows: Array<{
+      question_id: string;
+      correct_option_ids: string[];
+      accepted_text_answers: string[];
+      numeric_target: number | null;
+      numeric_tolerance: number | null;
+      matching_pairs: QuestionGradingKey['matching_pairs'];
+      grading_rubric: string | null;
+    }> = [];
 
-      const { error: qErr } = await supabase.from('questions').upsert({
-        id: qId,
+    payload.questions!.forEach((question, questionIndex) => {
+      const questionId = toDatabaseUuid(question.id);
+      question.id = questionId;
+      questionRows.push({
+        id: questionId,
         quiz_id: payload.id,
-        order_index: i,
-        type: q.type,
-        prompt: q.prompt,
-        clinical_scenario: q.clinical_scenario || null,
-        explanation: q.explanation || null,
-        marks: q.marks,
-        negative_marks: q.negative_marks || 0,
-        allow_partial_credit: q.allow_partial_credit,
-        time_limit_seconds: q.time_limit_seconds || null,
-        media_url: q.media_url || null,
-        metadata: (q.metadata as any) || {},
+        order_index: questionIndex,
+        type: question.type,
+        prompt: question.prompt,
+        clinical_scenario: question.clinical_scenario || null,
+        explanation: question.explanation || null,
+        marks: question.marks,
+        negative_marks: question.negative_marks || 0,
+        allow_partial_credit: question.allow_partial_credit,
+        time_limit_seconds: question.time_limit_seconds || null,
+        media_url: question.media_url || null,
+        metadata: (question.metadata || {}) as Json,
         updated_at: new Date().toISOString(),
       });
 
-      if (qErr) {
-        throw new Error(`Failed to save question ${i + 1}: ${qErr.message}`);
-      }
-
-      // Options
-      if (q.options && q.options.length > 0) {
-        for (let oIdx = 0; oIdx < q.options.length; oIdx++) {
-          const opt = q.options[oIdx]!;
-          const optId = toDatabaseUuid(opt.id);
-          opt.id = optId;
-
-          const { error: optionError } = await supabase.from('question_options').upsert({
-            id: optId,
-            question_id: qId,
-            order_index: oIdx,
-            option_text: opt.option_text,
-            media_url: opt.media_url || null,
-          });
-
-          if (optionError) {
-            throw new Error(`Failed to save an option for question ${i + 1}: ${optionError.message}`);
-          }
-        }
-      }
-
-      // Grading Key
-      const correctOptionIds = q.options
-        ?.filter((o) => o.is_correct)
-        .map((o) => o.id) || [];
-      const validGradingKeyOptionIds = q.grading_key?.correct_option_ids?.filter((optionId) =>
-        q.options?.some((option) => option.id === optionId)
-      ) || [];
-      const acceptedTextAnswers = q.grading_key?.accepted_text_answers?.length
-        ? q.grading_key.accepted_text_answers
-        : ((q.metadata as Record<string, unknown> | undefined)?.accepted_answers as string[] | undefined) || [];
-      const matchingPairs = q.grading_key?.matching_pairs?.length
-        ? q.grading_key.matching_pairs
-        : ((q.metadata as Record<string, unknown> | undefined)?.matching_pairs as QuestionGradingKey['matching_pairs']) || [];
-
-      const gradingKeyPayload = {
-        question_id: qId,
-        // Import creates fresh option IDs. Prefer the option flags from the
-        // current quiz so an exported grading key cannot retain stale IDs.
-        correct_option_ids: correctOptionIds.length ? correctOptionIds : validGradingKeyOptionIds,
-        accepted_text_answers: acceptedTextAnswers,
-        numeric_target:
-          q.grading_key?.numeric_target ??
-          ((q.metadata as Record<string, unknown> | undefined)?.numeric_target as number | undefined) ??
-          null,
-        numeric_tolerance:
-          q.grading_key?.numeric_tolerance ??
-          ((q.metadata as Record<string, unknown> | undefined)?.numeric_tolerance as number | undefined) ??
-          null,
-        matching_pairs: matchingPairs,
-        grading_rubric: q.grading_key?.grading_rubric || null,
-      };
-
-      const { error: gradingKeyError } = await supabase.from('question_grading_keys').upsert(gradingKeyPayload, {
-        onConflict: 'question_id',
+      question.options?.forEach((option, optionIndex) => {
+        const optionId = toDatabaseUuid(option.id);
+        option.id = optionId;
+        optionRows.push({
+          id: optionId,
+          question_id: questionId,
+          order_index: optionIndex,
+          option_text: option.option_text,
+          media_url: option.media_url || null,
+        });
       });
 
-      if (gradingKeyError) {
-        throw new Error(`Failed to save the answer key for question ${i + 1}: ${gradingKeyError.message}`);
-      }
+      const correctOptionIds = question.options?.filter((option) => option.is_correct).map((option) => option.id) || [];
+      const validGradingKeyOptionIds = question.grading_key?.correct_option_ids?.filter((optionId) =>
+        question.options?.some((option) => option.id === optionId)
+      ) || [];
+      const acceptedTextAnswers = question.grading_key?.accepted_text_answers?.length
+        ? question.grading_key.accepted_text_answers
+        : ((question.metadata as Record<string, unknown> | undefined)?.accepted_answers as string[] | undefined) || [];
+      const matchingPairs = question.grading_key?.matching_pairs?.length
+        ? question.grading_key.matching_pairs
+        : ((question.metadata as Record<string, unknown> | undefined)?.matching_pairs as QuestionGradingKey['matching_pairs']) || [];
+
+      gradingKeyRows.push({
+        question_id: questionId,
+        // Correct option IDs come from the current options so imported IDs stay aligned.
+        correct_option_ids: correctOptionIds.length ? correctOptionIds : validGradingKeyOptionIds,
+        accepted_text_answers: acceptedTextAnswers,
+        numeric_target: question.grading_key?.numeric_target ??
+          ((question.metadata as Record<string, unknown> | undefined)?.numeric_target as number | undefined) ?? null,
+        numeric_tolerance: question.grading_key?.numeric_tolerance ??
+          ((question.metadata as Record<string, unknown> | undefined)?.numeric_tolerance as number | undefined) ?? null,
+        matching_pairs: matchingPairs,
+        grading_rubric: question.grading_key?.grading_rubric || null,
+      });
+    });
+
+    if (questionRows.length > 0) {
+      const { error: questionsError } = await supabase.from('questions').upsert(questionRows);
+      if (questionsError) throw new Error(`Failed to save quiz questions: ${questionsError.message}`);
+    }
+    if (optionRows.length > 0) {
+      const { error: optionsError } = await supabase.from('question_options').upsert(optionRows);
+      if (optionsError) throw new Error(`Failed to save quiz options: ${optionsError.message}`);
+    }
+    if (gradingKeyRows.length > 0) {
+      const { error: gradingKeysError } = await supabase
+        .from('question_grading_keys')
+        .upsert(gradingKeyRows, { onConflict: 'question_id' });
+      if (gradingKeysError) throw new Error(`Failed to save answer keys: ${gradingKeysError.message}`);
     }
 
     return payload;

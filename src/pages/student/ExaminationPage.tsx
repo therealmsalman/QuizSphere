@@ -694,37 +694,6 @@ export const ExaminationPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Question Palette (Disabled in Teacher-Paced mode) */}
-        {!isTeacherPaced && (
-          <div className="flex flex-wrap gap-1.5 p-3 rounded-2xl bg-white dark:bg-navy-900 border border-navy-200 dark:border-navy-800">
-            {questions.map((q, idx) => {
-              const isAnswered = selectedAnswers[q.id] !== undefined && selectedAnswers[q.id] !== '';
-              const isFlagged = flaggedQuestions[q.id];
-              const isCurrent = idx === currentIndex;
-
-              return (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => setCurrentIndex(idx)}
-                className={`relative h-11 w-11 shrink-0 rounded-lg text-xs font-bold transition-all flex items-center justify-center ${
-                    isCurrent
-                      ? 'bg-brand-600 text-white shadow-md ring-2 ring-brand-400'
-                      : isAnswered
-                      ? 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-300'
-                      : 'bg-navy-100 dark:bg-navy-800 text-navy-600 dark:text-navy-400 hover:bg-navy-200'
-                  }`}
-                >
-                  {idx + 1}
-                  {isFlagged && (
-                    <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:ring-navy-900" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
         {/* Current Question Card */}
         <Card className="shadow-sm">
           <CardContent className="p-4 sm:p-8 space-y-5 sm:space-y-6">
