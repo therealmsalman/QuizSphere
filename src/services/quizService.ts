@@ -148,8 +148,8 @@ export const quizService = {
           question_id: k.question_id,
           correct_option_ids: k.correct_option_ids ?? [],
           accepted_text_answers: k.accepted_text_answers ?? [],
-          numeric_target: k.numeric_target ? Number(k.numeric_target) : undefined,
-          numeric_tolerance: k.numeric_tolerance ? Number(k.numeric_tolerance) : undefined,
+          numeric_target: k.numeric_target !== null ? Number(k.numeric_target) : undefined,
+          numeric_tolerance: k.numeric_tolerance !== null ? Number(k.numeric_tolerance) : undefined,
           matching_pairs: (k.matching_pairs as Array<{ left_id: string; right_option_id: string }>) ?? [],
           grading_rubric: k.grading_rubric ?? undefined,
         });

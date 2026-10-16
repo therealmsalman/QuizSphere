@@ -28,6 +28,11 @@
 - Student-paced and practice question sequences now vary per attempt; teacher-paced sequences remain aligned to the teacher's session pointer. The shuffle utility prevents an enabled shuffle from accidentally leaving a multi-item list unchanged.
 - Shuffle settings continue to be read from `join_live_session`; migration 18 is required for the join-token signature and migration 16 returns shuffle flags.
 
+## Grading Consistency
+- Added migration `20261015000020_grading_correctness_and_matching.sql` to compare choice IDs by value, grade matching questions on the server, and treat empty matching/text responses as unanswered. This keeps released marks aligned with the answer payload and grading rubric.
+- Fixed quiz loading so a numeric answer target of `0` remains a valid target instead of being treated as missing.
+- Apply migration 20 to Supabase for the updated live grading procedure.
+
 ## Latest Fix
 - Fixed option-answer autosaving to use question type instead of parsing option UUIDs as numbers; isolated debounce by question and flushes queued answers before grading. Added functional immediate, post-session, and manual result-release modes plus a participant-scoped released-result RPC in migration `20261015000012`.
 - Added an in-progress exam history guard so Android and browser back ask before leaving; cancel keeps the student in the exam, and submitted attempts no longer show the guard.
