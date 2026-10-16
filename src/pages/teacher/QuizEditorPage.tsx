@@ -442,6 +442,10 @@ export const QuizEditorPage: React.FC = () => {
     setTimeLimit(imported.time_limit_minutes);
     setPassingScore(imported.passing_score || passingScore);
     setAttemptLimit(imported.attempt_limit || 1);
+    setShuffleQuestions(Boolean(imported.settings?.shuffle_questions));
+    setShuffleOptions(Boolean(imported.settings?.shuffle_options));
+    setAllowPartial(Boolean(imported.settings?.allow_partial_credit ?? true));
+    setNegativeMarking(Boolean(imported.settings?.enable_negative_marking));
     setQuestions(imported.questions || []);
     if (imported.questions && imported.questions.length > 0) {
       setActiveQuestionId(imported.questions[0]!.id);

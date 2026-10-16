@@ -8,6 +8,15 @@
 - The migration is in the repository and has not been applied to the hosted Supabase database. Apply pending migrations, then reload the PostgREST schema cache if it does not refresh automatically.
 - Verification: frontend production build passes; hosted RPC availability requires applying the migration.
 
+## Student Answer Review
+- Added migration `20261015000017_released_correct_answer_review.sql` so the participant-scoped review RPC returns correct options and accepted answers after that student's result is released. The result release predicate still prevents correct-answer disclosure before release.
+- The existing review UI already highlights student selections and correct options when those answer-key fields are present in the RPC response.
+- Apply the migration to Supabase before expecting the deployed review screen to show the correct answers.
+
+## Quiz Shuffle Settings
+- JSON quiz imports now restore the imported question/option shuffle flags and related grading settings in the editor, so the editor state matches the settings that will be autosaved.
+- Live-room shuffle requires migration `20261015000016_student_assessment_start_rpc.sql`, whose `join_live_session` returns the saved shuffle flags. The student join flow then applies a stable question order per session and a stable option order per attempt.
+
 ## Latest Fix
 - Fixed option-answer autosaving to use question type instead of parsing option UUIDs as numbers; isolated debounce by question and flushes queued answers before grading. Added functional immediate, post-session, and manual result-release modes plus a participant-scoped released-result RPC in migration `20261015000012`.
 - Added an in-progress exam history guard so Android and browser back ask before leaving; cancel keeps the student in the exam, and submitted attempts no longer show the guard.
