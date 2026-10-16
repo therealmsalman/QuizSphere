@@ -748,6 +748,7 @@ export interface Database {
         Args: {
           p_room_code: string;
           p_student_name: string;
+          p_join_token: string;
         };
         Returns: Json;
       };

@@ -17,6 +17,11 @@
 - JSON quiz imports now restore the imported question/option shuffle flags and related grading settings in the editor, so the editor state matches the settings that will be autosaved.
 - Live-room shuffle requires migration `20261015000016_student_assessment_start_rpc.sql`, whose `join_live_session` returns the saved shuffle flags. The student join flow then applies a stable question order per session and a stable option order per attempt.
 
+## Duplicate Student Display Names
+- Added migration `20261015000018_allow_duplicate_student_names.sql` to remove the per-room name uniqueness constraint and add a per-session guest join token.
+- Guest reconnection now uses a browser-tab token; authenticated students reconnect by account ID. Separate students may use the same display name without sharing an attempt. The old two-argument RPC remains available for clients that have not refreshed.
+- Apply migration 18 to Supabase before relying on duplicate-name joins in the deployed app.
+
 ## Latest Fix
 - Fixed option-answer autosaving to use question type instead of parsing option UUIDs as numbers; isolated debounce by question and flushes queued answers before grading. Added functional immediate, post-session, and manual result-release modes plus a participant-scoped released-result RPC in migration `20261015000012`.
 - Added an in-progress exam history guard so Android and browser back ask before leaving; cancel keeps the student in the exam, and submitted attempts no longer show the guard.

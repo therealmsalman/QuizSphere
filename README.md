@@ -16,7 +16,7 @@
   - **Student-Paced:** Students progress at their own speed with synchronized timers.
   - **Practice Mode:** Immediate pedagogical explanations and correctness feedback delivered after each submission.
 - 📊 **Real-Time Live Classroom Monitor:** A live 2D grid matrix (Students $\times$ Questions) updating in real-time via Supabase Realtime channels as students respond.
-- 🎓 **Frictionless Student Experience:** Instant join via alphanumeric room codes (e.g. `QUIZ89`) with no mandatory registration barrier for quick formative checks; signed-in students can review their past assessment attempts and released scores from the join portal.
+- 🎓 **Frictionless Student Experience:** Instant join via alphanumeric room codes (e.g. `QUIZ89`) with no mandatory registration barrier; different students can share the same display name, guest attempts reconnect by a tab-scoped token, and signed-in students can review their past released results.
 - 📣 **Configurable Score Release:** Show scores at submission, automatically when the teacher ends the room, or only after an explicit teacher release.
 - ⏳ **Live Result Readiness:** After submission, students see a waiting state while the app checks for their released score and question review, instead of a misleading withheld-results message.
 - 📝 **Timed Exam Start:** Students review assessment details and acknowledge instructions before starting; the server records the start once and provides the remaining time on reconnection.

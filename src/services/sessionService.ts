@@ -235,9 +235,19 @@ export const sessionService = {
       throw new Error('Please enter your full name to join the assessment.');
     }
 
+    // Keep a browser-tab scoped identity so a refresh reconnects to the same
+    // guest attempt, while two students with the same name receive distinct IDs.
+    const joinTokenKey = `quizsphere-join-token-${code}`;
+    let joinToken = sessionStorage.getItem(joinTokenKey);
+    if (!joinToken) {
+      joinToken = crypto.randomUUID();
+      sessionStorage.setItem(joinTokenKey, joinToken);
+    }
+
     const { data, error } = await supabase.rpc('join_live_session', {
       p_room_code: code,
       p_student_name: cleanName,
+      p_join_token: joinToken,
     });
 
     if (error || !data) {
