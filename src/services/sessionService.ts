@@ -20,6 +20,15 @@ export interface JoinSessionResponse {
   attempt: Attempt;
   questions: Question[]; // Strictly sanitized
   savedAnswers: Record<string, Answer>; // Reconnection recovery
+  assessment: {
+    title: string;
+    description?: string;
+    topic?: string;
+    difficulty: 'easy' | 'medium' | 'hard';
+    timeLimitMinutes: number;
+  };
+  hasStarted: boolean;
+  remainingSeconds: number;
 }
 
 export interface StudentAnswerPayload {
@@ -323,7 +332,34 @@ export const sessionService = {
       },
       questions,
       savedAnswers,
+      assessment: {
+        title: String(raw.quiz_title || 'Assessment'),
+        description: (raw.quiz_description as string | null) ?? undefined,
+        topic: (raw.quiz_topic as string | null) ?? undefined,
+        difficulty: (raw.quiz_difficulty as 'easy' | 'medium' | 'hard') || 'medium',
+        timeLimitMinutes: Number(raw.time_limit_minutes) || 20,
+      },
+      hasStarted: Boolean(raw.has_started),
+      remainingSeconds: Number.isFinite(Number(raw.remaining_seconds))
+        ? Math.max(0, Number(raw.remaining_seconds))
+        : 0,
     };
+  },
+
+  /** Starts the student's timed assessment once, after acknowledgment. */
+  async startStudentAssessment(attemptId: string, participantId: string): Promise<number> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase client is not configured.');
+    }
+    const { data, error } = await supabase.rpc('start_student_assessment', {
+      p_attempt_id: attemptId,
+      p_participant_id: participantId,
+    });
+    if (error || !data) {
+      throw new Error(error?.message || 'Could not start this assessment. Please try again.');
+    }
+    const raw = data as Record<string, unknown>;
+    return Math.max(0, Number(raw.remaining_seconds) || 0);
   },
 
   /**
@@ -856,6 +892,19 @@ export const sessionService = {
             ? undefined
             : Number(answer.numeric_response),
           matching_pairs: (answer.matching_pairs as Record<string, string> | null) ?? undefined,
+          correct_option_ids: Array.isArray(answer.correct_option_ids)
+            ? answer.correct_option_ids.map(String)
+            : [],
+          accepted_text_answers: Array.isArray(answer.accepted_text_answers)
+            ? answer.accepted_text_answers.map(String)
+            : [],
+          numeric_target: answer.numeric_target === null || answer.numeric_target === undefined
+            ? undefined
+            : Number(answer.numeric_target),
+          numeric_tolerance: answer.numeric_tolerance === null || answer.numeric_tolerance === undefined
+            ? undefined
+            : Number(answer.numeric_tolerance),
+          correct_matching_pairs: (answer.correct_matching_pairs as import('../types/database.types').Json) ?? [],
         }))
       : [];
 

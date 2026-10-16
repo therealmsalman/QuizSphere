@@ -1,3 +1,5 @@
+import type { Json } from './database.types';
+
 export type UserRole = 'admin' | 'teacher' | 'student';
 
 export interface UserProfile {
@@ -251,6 +253,11 @@ export interface QuestionResultReview {
   text_response?: string;
   numeric_response?: number;
   matching_pairs?: Record<string, string>;
+  correct_option_ids: string[];
+  accepted_text_answers: string[];
+  numeric_target?: number;
+  numeric_tolerance?: number;
+  correct_matching_pairs: Json;
 }
 
 export interface ReleasedAttemptReview {

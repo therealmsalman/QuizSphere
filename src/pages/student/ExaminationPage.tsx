@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Send,
   Save,
+  Download,
   CheckCircle2,
   AlertCircle,
   Lock,
@@ -58,6 +59,10 @@ export const ExaminationPage: React.FC = () => {
   const [attempt, setAttempt] = useState<Attempt>(joinState.attempt);
   const [questions] = useState<Question[]>(joinState.questions || []);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [hasStartedExam, setHasStartedExam] = useState(joinState.hasStarted);
+  const [acknowledgmentChecked, setAcknowledgmentChecked] = useState(false);
+  const [isStartingExam, setIsStartingExam] = useState(false);
+  const [startExamError, setStartExamError] = useState<string | null>(null);
 
   // Answers State: questionId -> value (option ID, array of IDs, or text string)
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string | string[]>>(() => {
@@ -85,13 +90,7 @@ export const ExaminationPage: React.FC = () => {
   });
 
   // Timer State
-  const [timeLeftSeconds, setTimeLeftSeconds] = useState<number>(() => {
-    if (session.expires_at) {
-      const diff = Math.floor((new Date(session.expires_at).getTime() - Date.now()) / 1000);
-      return Math.max(0, diff);
-    }
-    return 1200; // 20 minutes default
-  });
+  const [timeLeftSeconds, setTimeLeftSeconds] = useState<number>(joinState.remainingSeconds);
 
   const [autosaveIndicator, setAutosaveIndicator] = useState<'saved' | 'saving' | 'error'>('saved');
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
@@ -109,7 +108,7 @@ export const ExaminationPage: React.FC = () => {
   // immediately leaving the exam. Native confirm dialogs are unreliable in
   // some Android browsers and installed PWAs.
   useEffect(() => {
-    if (attempt.status !== 'in_progress' || submissionResult) return;
+    if (!hasStartedExam || attempt.status !== 'in_progress' || submissionResult) return;
 
     const examUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     const addGuardEntry = () => window.history.pushState({ quizsphereExamGuard: true }, '', examUrl);
@@ -125,7 +124,7 @@ export const ExaminationPage: React.FC = () => {
 
     window.addEventListener('popstate', guardExamBackNavigation, true);
     return () => window.removeEventListener('popstate', guardExamBackNavigation, true);
-  }, [attempt.status, submissionResult]);
+  }, [attempt.status, hasStartedExam, submissionResult]);
 
   const leaveExam = () => {
     setIsLeaveExamModalOpen(false);
@@ -241,6 +240,7 @@ export const ExaminationPage: React.FC = () => {
 
   // 2. Countdown Timer Loop
   useEffect(() => {
+    if (!hasStartedExam || attempt.status !== 'in_progress' || submissionResult) return;
     const timer = setInterval(() => {
       setTimeLeftSeconds((prev) => {
         if (prev <= 1) {
@@ -253,7 +253,7 @@ export const ExaminationPage: React.FC = () => {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, []);
+  }, [attempt.status, hasStartedExam, submissionResult]);
 
   const handleAutoSubmit = useCallback(async () => {
     if (isSubmitting || submissionResult) return;
@@ -397,6 +397,21 @@ export const ExaminationPage: React.FC = () => {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
+  const handleStartExam = async () => {
+    if (!acknowledgmentChecked || isStartingExam) return;
+    setIsStartingExam(true);
+    setStartExamError(null);
+    try {
+      const remainingSeconds = await sessionService.startStudentAssessment(attempt.id, participant.id);
+      setTimeLeftSeconds(remainingSeconds);
+      setHasStartedExam(true);
+    } catch (error) {
+      setStartExamError(error instanceof Error ? error.message : 'Could not start the assessment.');
+    } finally {
+      setIsStartingExam(false);
+    }
+  };
+
   const currentQ = questions[currentIndex];
   const isTeacherPaced = session.mode === 'teacher_paced';
   const answeredCount = Object.keys(selectedAnswers).filter((k) => {
@@ -408,7 +423,7 @@ export const ExaminationPage: React.FC = () => {
   // 4. WAITING ROOM VIEW: If session is waiting or participant pending approval
   if (session.status === 'waiting' || !participant.is_approved) {
     return (
-      <div className="min-h-screen bg-navy-50/50 dark:bg-navy-950 flex flex-col items-center justify-center p-6 text-center">
+      <div className="exam-results-print min-h-screen bg-navy-50/50 dark:bg-navy-950 flex flex-col items-center justify-center p-6 text-center">
         <div className="max-w-md w-full space-y-6">
           <div className="relative mx-auto w-20 h-20 rounded-3xl bg-brand-500/10 dark:bg-brand-500/20 flex items-center justify-center text-brand-600 dark:text-brand-400">
             <span className="animate-ping absolute inline-flex h-16 w-16 rounded-full bg-brand-400 opacity-25" />
@@ -503,13 +518,13 @@ export const ExaminationPage: React.FC = () => {
                   <RefreshCw className="h-8 w-8 mx-auto animate-spin text-brand-600" />
                   <h3 className="text-base font-bold text-navy-900 dark:text-white">Waiting for your result</h3>
                   <p className="text-xs text-navy-500">
-                    Your submission is safely recorded. We’re checking for your score and question review, and will show them here as soon as they’re available. Result timing follows your instructor’s release settings.
+                    Your paper was submitted successfully. We’re preparing your score and question review. This page will update automatically as soon as your result is ready.
                   </p>
                 </div>
               )}
 
               <Link to="/join">
-                <Button variant="primary" size="md" className="w-full mt-4">
+                <Button variant="primary" size="md" className="print-hidden w-full mt-4">
                   Return to Student Portal
                 </Button>
               </Link>
@@ -522,8 +537,15 @@ export const ExaminationPage: React.FC = () => {
                 <div>
                   <h2 className="text-lg font-bold text-navy-950 dark:text-white">Question Review</h2>
                   <p className="text-xs text-navy-500 dark:text-navy-400 mt-1">
-                    Review your response and marks for each question.
+                    Review every question, your submitted selections, correct answers, and earned marks.
                   </p>
+                </div>
+
+                <div className="print-hidden flex flex-col gap-2 rounded-xl bg-navy-50 p-3 dark:bg-navy-950 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-navy-500">To save a PDF, choose <strong>Save as PDF</strong> in your device’s print menu.</p>
+                  <Button variant="outline" size="sm" onClick={() => window.print()} leftIcon={<Download className="h-4 w-4" />}>
+                    Download paper as PDF
+                  </Button>
                 </div>
 
                 {!releasedReview ? (
@@ -554,6 +576,24 @@ export const ExaminationPage: React.FC = () => {
                           (answer?.matching_pairs && Object.keys(answer.matching_pairs).length > 0
                             ? Object.entries(answer.matching_pairs).map(([left, right]) => `${left} → ${right}`).join(', ')
                             : null);
+                      const selectedOptionIds = answer?.selected_option_ids ?? [];
+                      const correctOptionLabels = question.options
+                        ?.filter((option) => answer?.correct_option_ids.includes(option.id))
+                        .map((option) => option.option_text) ?? [];
+                      const correctMatchingPairs = Array.isArray(answer?.correct_matching_pairs)
+                        ? answer.correct_matching_pairs.map((entry) => {
+                            if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return '';
+                            const pair = entry as Record<string, unknown>;
+                            return `${String(pair.left_id ?? '')} → ${String(pair.right_option_id ?? '')}`;
+                          }).filter(Boolean).join(', ')
+                        : '';
+                      const correctAnswerText = correctOptionLabels.length > 0
+                        ? correctOptionLabels.join(', ')
+                        : answer?.accepted_text_answers.length
+                          ? answer.accepted_text_answers.join(' / ')
+                          : answer?.numeric_target !== undefined
+                            ? `${answer.numeric_target}${answer.numeric_tolerance ? ` (±${answer.numeric_tolerance})` : ''}`
+                            : correctMatchingPairs || null;
 
                       return (
                         <div key={question.id} className="rounded-xl border border-navy-200 dark:border-navy-800 p-4 space-y-2">
@@ -572,6 +612,26 @@ export const ExaminationPage: React.FC = () => {
                           <p className="text-xs text-navy-600 dark:text-navy-300">
                             <span className="font-semibold">Your answer:</span> {responseText || 'No answer submitted'}
                           </p>
+                          {question.options && question.options.length > 0 && (
+                            <div className="space-y-1.5 pt-1">
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-navy-400">All answer options</p>
+                              {question.options.map((option, optionIndex) => {
+                                const isSelected = selectedOptionIds.includes(option.id);
+                                const isCorrect = answer?.correct_option_ids.includes(option.id) ?? false;
+                                return (
+                                  <div key={option.id} className={`flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-xs ${isCorrect ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200' : isSelected ? 'border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200' : 'border-navy-100 text-navy-600 dark:border-navy-800 dark:text-navy-300'}`}>
+                                    <span>{String.fromCharCode(65 + optionIndex)}. {option.option_text}</span>
+                                    <span className="shrink-0 font-bold">{[isSelected && 'Your selection', isCorrect && 'Correct answer'].filter(Boolean).join(' · ')}</span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                          {correctAnswerText && !question.options?.length && (
+                            <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
+                              <span className="font-bold">Correct answer:</span> {correctAnswerText}
+                            </p>
+                          )}
                           {question.explanation && !answer?.is_correct && (
                             <p className="rounded-lg bg-brand-50 dark:bg-brand-950/40 p-3 text-xs text-brand-800 dark:text-brand-200">
                               <span className="font-bold">Explanation:</span> {question.explanation}
@@ -587,6 +647,60 @@ export const ExaminationPage: React.FC = () => {
           )}
         </div>
       </div>
+    );
+  }
+
+  if (!hasStartedExam) {
+    const totalMarks = questions.reduce((total, question) => total + question.marks, 0);
+    return (
+      <main className="min-h-screen min-h-[100dvh] flex items-center justify-center bg-navy-50/50 dark:bg-navy-950 p-4 sm:p-6">
+        <div className="w-full max-w-2xl space-y-5">
+          <header className="text-center space-y-2">
+            <Badge variant="teal">ROOM {session.room_code}</Badge>
+            <h1 className="text-2xl font-black text-navy-950 dark:text-white sm:text-3xl">Read before you begin</h1>
+            <p className="text-sm text-navy-500">Review the assessment details, then acknowledge the exam rules to start your timer.</p>
+          </header>
+
+          <Card className="border-brand-200 dark:border-brand-900 shadow-xl">
+            <CardContent className="p-5 sm:p-7 space-y-5">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">{joinState.assessment.topic || 'Assessment'}</p>
+                <h2 className="mt-1 text-xl font-bold text-navy-950 dark:text-white">{joinState.assessment.title}</h2>
+                {joinState.assessment.description && (
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-navy-600 dark:text-navy-300">{joinState.assessment.description}</p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-xl bg-navy-50 p-3 dark:bg-navy-950"><span className="block text-[10px] uppercase tracking-wide text-navy-400">Time limit</span><strong className="text-sm text-navy-900 dark:text-white">{joinState.assessment.timeLimitMinutes} min</strong></div>
+                <div className="rounded-xl bg-navy-50 p-3 dark:bg-navy-950"><span className="block text-[10px] uppercase tracking-wide text-navy-400">Questions</span><strong className="text-sm text-navy-900 dark:text-white">{questions.length}</strong></div>
+                <div className="rounded-xl bg-navy-50 p-3 dark:bg-navy-950"><span className="block text-[10px] uppercase tracking-wide text-navy-400">Total marks</span><strong className="text-sm text-navy-900 dark:text-white">{totalMarks}</strong></div>
+                <div className="rounded-xl bg-navy-50 p-3 dark:bg-navy-950"><span className="block text-[10px] uppercase tracking-wide text-navy-400">Difficulty</span><strong className="text-sm capitalize text-navy-900 dark:text-white">{joinState.assessment.difficulty}</strong></div>
+              </div>
+
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                Your answers are saved as you work. When the timer reaches zero, your paper will be submitted automatically. Once you start, leaving the exam requires confirmation.
+              </div>
+
+              <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-navy-200 p-4 text-sm text-navy-700 dark:border-navy-700 dark:text-navy-200">
+                <input
+                  type="checkbox"
+                  checked={acknowledgmentChecked}
+                  onChange={(event) => setAcknowledgmentChecked(event.target.checked)}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-brand-600"
+                />
+                <span>I have read the instructions and am ready to begin this assessment.</span>
+              </label>
+
+              {startExamError && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{startExamError}</p>}
+
+              <Button variant="primary" size="lg" className="w-full" disabled={!acknowledgmentChecked} isLoading={isStartingExam} onClick={handleStartExam}>
+                {isStartingExam ? 'Starting assessment…' : 'Acknowledge & Enter Paper'}
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </main>
     );
   }
 
