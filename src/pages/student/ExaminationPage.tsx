@@ -374,6 +374,15 @@ export const ExaminationPage: React.FC = () => {
       localStorage.removeItem(`quizsphere-answers-${session.room_code}`);
       localStorage.removeItem(`quizsphere-flagged-${session.room_code}`);
       setSubmissionResult(res);
+      if (res.is_released_to_student) {
+        const review = await sessionService
+          .getReleasedAttemptReview(attempt.id, participant.id)
+          .catch(() => null);
+        if (review) {
+          setSubmissionResult(review.result);
+          setReleasedReview(review);
+        }
+      }
       setIsSubmitModalOpen(false);
     } catch (err) {
       alert((err as Error).message || 'Submission failed. Please retry.');
@@ -491,10 +500,10 @@ export const ExaminationPage: React.FC = () => {
                 </div>
               ) : (
                 <div className="space-y-2 py-4">
-                  <Lock className="h-8 w-8 mx-auto text-brand-600" />
-                  <h3 className="text-base font-bold text-navy-900 dark:text-white">Results Withheld by Instructor</h3>
+                  <RefreshCw className="h-8 w-8 mx-auto animate-spin text-brand-600" />
+                  <h3 className="text-base font-bold text-navy-900 dark:text-white">Waiting for your result</h3>
                   <p className="text-xs text-navy-500">
-                    Your answers were safely verified and recorded on the server. Your teacher will release official scores and feedback after evaluating all submissions.
+                    Your submission is safely recorded. We’re checking for your score and question review, and will show them here as soon as they’re available. Result timing follows your instructor’s release settings.
                   </p>
                 </div>
               )}

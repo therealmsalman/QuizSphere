@@ -279,6 +279,7 @@
 ---
 
 ## Current Blockers / Open Items
+- Student post-submit screen now shows “Waiting for your result” with a progress indicator while polling, replacing the inaccurate “Results Withheld by Instructor” label; it explains instructor release timing and updates automatically once the result is available. Immediate-release submissions also load the detailed question review as soon as it is ready.
 - Large JSON quiz saves now batch question, option, and answer-key upserts instead of issuing one request per row. Explicit publish cancels a pending draft debounce so it cannot run after publish and flip the quiz back to unpublished.
 - Fixed the student portal's Assessment History query: it had selected grade columns from `attempts` instead of the `results` table, then silently rendered an empty state on query failure. The portal now loads authenticated students' quiz titles, room/date, attempt status, and only released score details through a self-scoped RPC migration (`20261015000015_student_assessment_history.sql`); guest attempts are clearly identified as not account-linked.
 - Added a teacher quiz-history page covering active and archived quizzes plus all associated live sessions, participant counts, attempts, graded summaries, and links to full session analytics. Session scorecards and CSV exports now include every retake as a distinct attempt record.
