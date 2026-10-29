@@ -216,6 +216,7 @@ export const QuestionBankPage: React.FC = () => {
                         type="button"
                         onClick={() => handleDeleteBank(bank.id, bank.name)}
                         title="Delete Bank"
+                        aria-label="Delete Bank"
                         className="p-1 rounded text-navy-400 hover:text-red-600"
                       >
                         <Trash2 className="h-3.5 w-3.5" />

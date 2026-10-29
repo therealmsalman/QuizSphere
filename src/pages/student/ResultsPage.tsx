@@ -541,6 +541,7 @@ export const ResultsPage: React.FC = () => {
                                   type="button"
                                   onClick={() => ans && handleOpenGradingModal(displayName, q, ans)}
                                   title={`Click to inspect or manually grade Q: ${q.prompt}`}
+                                  aria-label={`Click to inspect or manually grade Q: ${q.prompt}`}
                                   className={`px-2 py-1 rounded-lg text-xs font-bold transition-transform hover:scale-110 relative inline-flex items-center gap-1 ${pillColor}`}
                                 >
                                   <span>{symbol}</span>
