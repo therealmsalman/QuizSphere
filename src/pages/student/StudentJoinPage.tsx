@@ -106,10 +106,11 @@ export const StudentJoinPage: React.FC = () => {
           <CardContent className="pt-6 space-y-4">
             <form onSubmit={handleJoin} className="space-y-4">
               <div>
-                <label className="block text-sm font-semibold text-navy-800 dark:text-navy-200 mb-1">
+                <label htmlFor="roomCode" className="block text-sm font-semibold text-navy-800 dark:text-navy-200 mb-1">
                   Room PIN Code
                 </label>
                 <input
+                  id="roomCode"
                   type="text"
                   required
                   maxLength={10}
