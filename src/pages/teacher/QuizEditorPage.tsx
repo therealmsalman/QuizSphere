@@ -813,6 +813,7 @@ export const QuizEditorPage: React.FC = () => {
                         onClick={() => handleMoveQuestion(idx, 'up')}
                         disabled={idx === 0}
                         title="Move Up"
+                        aria-label="Move question up"
                         className="p-1 rounded hover:bg-navy-200 dark:hover:bg-navy-800 disabled:opacity-30"
                       >
                         <ChevronUp className="h-3.5 w-3.5" />
@@ -822,6 +823,7 @@ export const QuizEditorPage: React.FC = () => {
                         onClick={() => handleMoveQuestion(idx, 'down')}
                         disabled={idx === questions.length - 1}
                         title="Move Down"
+                        aria-label="Move question down"
                         className="p-1 rounded hover:bg-navy-200 dark:hover:bg-navy-800 disabled:opacity-30"
                       >
                         <ChevronDown className="h-3.5 w-3.5" />
@@ -830,6 +832,7 @@ export const QuizEditorPage: React.FC = () => {
                         type="button"
                         onClick={() => handleDuplicateQuestion(q)}
                         title="Duplicate Question"
+                        aria-label="Duplicate question"
                         className="p-1 rounded hover:bg-navy-200 dark:hover:bg-navy-800"
                       >
                         <Copy className="h-3.5 w-3.5 text-navy-500" />
@@ -838,6 +841,7 @@ export const QuizEditorPage: React.FC = () => {
                         type="button"
                         onClick={() => handleDeleteQuestion(q.id)}
                         title="Delete Question"
+                        aria-label="Delete question"
                         className="p-1 rounded hover:bg-red-100 text-red-600 dark:hover:bg-red-950/60"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1109,6 +1113,7 @@ export const QuizEditorPage: React.FC = () => {
                               }}
                               className="p-1 rounded text-navy-400 hover:text-red-600"
                               title="Delete Option"
+                              aria-label="Delete option"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1226,6 +1231,7 @@ export const QuizEditorPage: React.FC = () => {
                                   );
                                 }}
                                 className="p-1 rounded text-navy-400 hover:text-red-600"
+                                aria-label="Delete accepted answer"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -1379,6 +1385,7 @@ export const QuizEditorPage: React.FC = () => {
                                 );
                               }}
                               className="p-1 rounded text-navy-400 hover:text-red-600"
+                              aria-label="Delete matching pair"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
