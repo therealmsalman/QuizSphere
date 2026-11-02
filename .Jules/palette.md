@@ -1,0 +1,3 @@
+## 2023-11-02 - Icon-only buttons lacking ARIA labels in dashboards
+**Learning:** Common pattern in this application: action buttons embedded in cards, lists, or headers often rely solely on the `title` attribute for tooltip display but omit `aria-label`s, which causes screen readers to potentially skip or announce meaningless labels for users relying on assistive technology.
+**Action:** When working on existing and creating new action dashboards or data-heavy UI lists with icon buttons, always make sure `aria-label` is implemented in addition to the `title` attribute for screen reader compatibility, even if the button is highly contextual.

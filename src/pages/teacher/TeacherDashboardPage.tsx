@@ -480,6 +480,7 @@ export const TeacherDashboardPage: React.FC = () => {
                         type="button"
                         onClick={handleCopyRoom}
                         title="Copy room code"
+                        aria-label="Copy room code"
                         className="p-1 rounded hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-500 transition-colors"
                       >
                         <Copy className="h-4 w-4" />
@@ -624,6 +625,8 @@ export const TeacherDashboardPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowParticipantsList(!showParticipantsList)}
+                    aria-label={showParticipantsList ? 'Hide Participant Roster' : 'Manage Participants & Lobby'}
+                    aria-expanded={showParticipantsList}
                     className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
                   >
                     {showParticipantsList ? 'Hide Participant Roster' : 'Manage Participants & Lobby'} &rarr;
@@ -918,6 +921,7 @@ export const TeacherDashboardPage: React.FC = () => {
                         type="button"
                         onClick={() => handleTogglePublish(quiz)}
                         title={quiz.is_published ? 'Unpublish (make draft)' : 'Publish to Students'}
+                        aria-label={quiz.is_published ? 'Unpublish (make draft)' : 'Publish to Students'}
                         className="p-2 rounded-lg border border-navy-200 dark:border-navy-700 hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-600 dark:text-navy-300"
                       >
                         {quiz.is_published ? (
@@ -931,6 +935,7 @@ export const TeacherDashboardPage: React.FC = () => {
                         type="button"
                         onClick={() => handleDuplicate(quiz.id)}
                         title="Duplicate Assessment"
+                        aria-label="Duplicate Assessment"
                         className="p-2 rounded-lg border border-navy-200 dark:border-navy-700 hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-600 dark:text-navy-300"
                       >
                         <Copy className="h-4 w-4" />
@@ -940,6 +945,7 @@ export const TeacherDashboardPage: React.FC = () => {
                         type="button"
                         onClick={() => handleToggleArchive(quiz)}
                         title={quiz.is_archived ? 'Restore from Archive' : 'Archive Assessment'}
+                        aria-label={quiz.is_archived ? 'Restore from Archive' : 'Archive Assessment'}
                         className="p-2 rounded-lg border border-navy-200 dark:border-navy-700 hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-600 dark:text-navy-300"
                       >
                         {quiz.is_archived ? (
@@ -953,6 +959,7 @@ export const TeacherDashboardPage: React.FC = () => {
                         type="button"
                         onClick={() => handleDelete(quiz.id, quiz.title)}
                         title="Delete Assessment"
+                        aria-label="Delete Assessment"
                         className="p-2 rounded-lg border border-navy-200 dark:border-navy-700 hover:bg-red-50 dark:hover:bg-red-950/40 text-navy-400 hover:text-red-600"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -1053,6 +1060,7 @@ export const TeacherDashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowLaunchModal(false)}
+                aria-label="Close Launch Modal"
                 className="p-1 rounded-lg hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-400 hover:text-navy-600"
               >
                 <X className="h-5 w-5" />
@@ -1236,6 +1244,7 @@ export const TeacherDashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowCreateClassModal(false)}
+                aria-label="Close Create Class Modal"
                 className="p-1 rounded-lg hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-400 hover:text-navy-600"
               >
                 <X className="h-5 w-5" />
