@@ -838,6 +838,7 @@ export const QuizEditorPage: React.FC = () => {
                         type="button"
                         onClick={() => handleDeleteQuestion(q.id)}
                         title="Delete Question"
+                        aria-label="Delete Question"
                         className="p-1 rounded hover:bg-red-100 text-red-600 dark:hover:bg-red-950/60"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1109,6 +1110,7 @@ export const QuizEditorPage: React.FC = () => {
                               }}
                               className="p-1 rounded text-navy-400 hover:text-red-600"
                               title="Delete Option"
+                              aria-label="Delete Option"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1226,6 +1228,8 @@ export const QuizEditorPage: React.FC = () => {
                                   );
                                 }}
                                 className="p-1 rounded text-navy-400 hover:text-red-600"
+                                title="Delete answer"
+                                aria-label="Delete answer"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -1379,6 +1383,8 @@ export const QuizEditorPage: React.FC = () => {
                                 );
                               }}
                               className="p-1 rounded text-navy-400 hover:text-red-600"
+                              title="Delete pair"
+                              aria-label="Delete pair"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
