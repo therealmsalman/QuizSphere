@@ -480,7 +480,8 @@ export const TeacherDashboardPage: React.FC = () => {
                         type="button"
                         onClick={handleCopyRoom}
                         title="Copy room code"
-                        className="p-1 rounded hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-500 transition-colors"
+                        aria-label="Copy room code"
+                        className="p-1 rounded hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                       >
                         <Copy className="h-4 w-4" />
                       </button>
@@ -918,7 +919,8 @@ export const TeacherDashboardPage: React.FC = () => {
                         type="button"
                         onClick={() => handleTogglePublish(quiz)}
                         title={quiz.is_published ? 'Unpublish (make draft)' : 'Publish to Students'}
-                        className="p-2 rounded-lg border border-navy-200 dark:border-navy-700 hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-600 dark:text-navy-300"
+                        aria-label={quiz.is_published ? 'Unpublish assessment' : 'Publish assessment'}
+                        className="p-2 rounded-lg border border-navy-200 dark:border-navy-700 hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-600 dark:text-navy-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                       >
                         {quiz.is_published ? (
                           <Globe className="h-4 w-4 text-emerald-600" />
@@ -931,7 +933,8 @@ export const TeacherDashboardPage: React.FC = () => {
                         type="button"
                         onClick={() => handleDuplicate(quiz.id)}
                         title="Duplicate Assessment"
-                        className="p-2 rounded-lg border border-navy-200 dark:border-navy-700 hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-600 dark:text-navy-300"
+                        aria-label={`Duplicate ${quiz.title}`}
+                        className="p-2 rounded-lg border border-navy-200 dark:border-navy-700 hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-600 dark:text-navy-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                       >
                         <Copy className="h-4 w-4" />
                       </button>
@@ -940,7 +943,8 @@ export const TeacherDashboardPage: React.FC = () => {
                         type="button"
                         onClick={() => handleToggleArchive(quiz)}
                         title={quiz.is_archived ? 'Restore from Archive' : 'Archive Assessment'}
-                        className="p-2 rounded-lg border border-navy-200 dark:border-navy-700 hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-600 dark:text-navy-300"
+                        aria-label={quiz.is_archived ? `Restore ${quiz.title} from archive` : `Archive ${quiz.title}`}
+                        className="p-2 rounded-lg border border-navy-200 dark:border-navy-700 hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-600 dark:text-navy-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                       >
                         {quiz.is_archived ? (
                           <ArchiveRestore className="h-4 w-4 text-brand-600" />
@@ -953,7 +957,8 @@ export const TeacherDashboardPage: React.FC = () => {
                         type="button"
                         onClick={() => handleDelete(quiz.id, quiz.title)}
                         title="Delete Assessment"
-                        className="p-2 rounded-lg border border-navy-200 dark:border-navy-700 hover:bg-red-50 dark:hover:bg-red-950/40 text-navy-400 hover:text-red-600"
+                        aria-label={`Delete ${quiz.title}`}
+                        className="p-2 rounded-lg border border-navy-200 dark:border-navy-700 hover:bg-red-50 dark:hover:bg-red-950/40 text-navy-400 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -1053,7 +1058,8 @@ export const TeacherDashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowLaunchModal(false)}
-                className="p-1 rounded-lg hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-400 hover:text-navy-600"
+                aria-label="Close launch assessment modal"
+                className="p-1 rounded-lg hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-400 hover:text-navy-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1236,7 +1242,8 @@ export const TeacherDashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowCreateClassModal(false)}
-                className="p-1 rounded-lg hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-400 hover:text-navy-600"
+                aria-label="Close create class modal"
+                className="p-1 rounded-lg hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-400 hover:text-navy-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 <X className="h-5 w-5" />
               </button>
