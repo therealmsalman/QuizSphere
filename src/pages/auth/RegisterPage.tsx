@@ -148,18 +148,18 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex items-center justify-center px-4 py-12 bg-navy-50/50 dark:bg-navy-950/60">
+    <div className="flex-1 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-xl space-y-6">
-        <div className="text-center space-y-2">
-          <Link to="/" className="inline-flex items-center gap-2">
-              <div className="h-10 w-10 rounded-xl border border-navy-200 bg-white p-0.5 flex items-center justify-center shadow-sm dark:border-navy-700">
-                <BrandMark className="h-full w-full rounded-lg" />
+        <div className="text-center space-y-2.5">
+          <Link to="/" className="inline-flex items-center gap-2.5 group">
+            <div className="icon-3d-orb h-11 w-11 rounded-2xl border border-navy-200/90 bg-gradient-to-b from-white to-navy-50 p-1 flex items-center justify-center group-hover:-translate-y-0.5 transition-transform dark:border-navy-700 dark:from-navy-800 dark:to-navy-900">
+              <BrandMark className="h-full w-full rounded-xl" />
             </div>
-            <span className="text-2xl font-bold tracking-tight text-navy-950 dark:text-white">
+            <span className="text-2xl font-extrabold tracking-[-0.03em] text-navy-950 dark:text-white">
               Quiz<span className="text-brand-600 dark:text-brand-400">Sphere</span>
             </span>
           </Link>
-          <h2 className="text-2xl font-bold tracking-tight text-navy-900 dark:text-white">
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.03em] text-navy-950 dark:text-white pt-1">
             Create your QuizSphere account
           </h2>
           <p className="text-sm text-navy-500 dark:text-navy-400">
@@ -167,85 +167,86 @@ export const RegisterPage: React.FC = () => {
           </p>
         </div>
 
-        <Card>
-          <CardContent className="pt-6">
-            <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Error & Success Feedback */}
-              {(validationError || authError) && (
-                <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 flex items-start gap-2.5">
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <div>{validationError || authError}</div>
+        <div className="p-1.5 rounded-3xl bg-gradient-to-b from-navy-100/80 to-navy-200/40 dark:from-navy-800/70 dark:to-navy-950 border border-navy-200/80 dark:border-navy-800 shadow-3d-md">
+          <Card className="rounded-[1.25rem]">
+            <CardContent className="p-5 sm:p-7">
+              <form onSubmit={handleSubmit} className="space-y-5">
+                {/* Error & Success Feedback */}
+                {(validationError || authError) && (
+                  <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 flex items-start gap-2.5">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <div>{validationError || authError}</div>
+                  </div>
+                )}
+
+                {successNotice && (
+                  <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2.5">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <div>{successNotice}</div>
+                  </div>
+                )}
+
+                {/* 3 Account Types Selection — 3D Tactile Keycap Cards */}
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400 mb-2">
+                    Account Type
+                  </label>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {/* Student Option */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRole('student');
+                        setValidationError(null);
+                      }}
+                      className={`flex flex-col items-center justify-center p-3 rounded-2xl border text-center transition-all duration-200 ${
+                        role === 'student'
+                          ? 'border-brand-500 bg-gradient-to-b from-brand-50/90 to-brand-100/60 text-brand-700 dark:from-brand-950/80 dark:to-brand-900/40 dark:text-brand-300 shadow-[0_2px_0_0_#0d9488,0_6px_14px_-3px_rgba(20,184,166,0.25)] -translate-y-0.5 font-bold'
+                          : 'btn-3d-outline border-navy-200 dark:border-navy-700 text-navy-700 dark:text-navy-300 font-medium'
+                      }`}
+                    >
+                      <GraduationCap className="h-5 w-5 mb-1 text-brand-600 dark:text-brand-400" />
+                      <span className="text-xs sm:text-sm">Student</span>
+                      <span className="text-[10px] text-navy-400 mt-0.5">Take exams</span>
+                    </button>
+
+                    {/* Teacher Option */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRole('teacher');
+                        setValidationError(null);
+                      }}
+                      className={`flex flex-col items-center justify-center p-3 rounded-2xl border text-center transition-all duration-200 ${
+                        role === 'teacher'
+                          ? 'border-brand-500 bg-gradient-to-b from-brand-50/90 to-brand-100/60 text-brand-700 dark:from-brand-950/80 dark:to-brand-900/40 dark:text-brand-300 shadow-[0_2px_0_0_#0d9488,0_6px_14px_-3px_rgba(20,184,166,0.25)] -translate-y-0.5 font-bold'
+                          : 'btn-3d-outline border-navy-200 dark:border-navy-700 text-navy-700 dark:text-navy-300 font-medium'
+                      }`}
+                    >
+                      <School className="h-5 w-5 mb-1 text-teal-600 dark:text-teal-400" />
+                      <span className="text-xs sm:text-sm">Teacher</span>
+                      <span className="text-[10px] text-navy-400 mt-0.5">Author &amp; Grade</span>
+                    </button>
+
+                    {/* Administrator Option */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRole('admin');
+                        setValidationError(null);
+                      }}
+                      className={`flex flex-col items-center justify-center p-3 rounded-2xl border text-center transition-all duration-200 ${
+                        role === 'admin'
+                          ? 'border-purple-500 bg-gradient-to-b from-purple-50/90 to-purple-100/60 text-purple-700 dark:from-purple-950/80 dark:to-purple-900/40 dark:text-purple-300 shadow-[0_2px_0_0_#9333ea,0_6px_14px_-3px_rgba(147,51,234,0.25)] -translate-y-0.5 font-bold'
+                          : 'btn-3d-outline border-navy-200 dark:border-navy-700 text-navy-700 dark:text-navy-300 font-medium'
+                      }`}
+                    >
+                      <Shield className="h-5 w-5 mb-1 text-purple-600 dark:text-purple-400" />
+                      <span className="text-xs sm:text-sm">Administrator</span>
+                      <span className="text-[10px] text-navy-400 mt-0.5">Secured Setup</span>
+                    </button>
+                  </div>
                 </div>
-              )}
-
-              {successNotice && (
-                <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <div>{successNotice}</div>
-                </div>
-              )}
-
-              {/* 3 Account Types Selection */}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400 mb-2">
-                  Account Type
-                </label>
-                <div className="grid grid-cols-3 gap-2.5">
-                  {/* Student Option */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRole('student');
-                      setValidationError(null);
-                    }}
-                    className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all ${
-                      role === 'student'
-                        ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300 ring-2 ring-brand-500/20 shadow-sm font-semibold'
-                        : 'border-navy-200 dark:border-navy-700 hover:bg-navy-50 dark:hover:bg-navy-800 text-navy-700 dark:text-navy-300 font-medium'
-                    }`}
-                  >
-                    <GraduationCap className="h-5 w-5 mb-1 text-brand-600 dark:text-brand-400" />
-                    <span className="text-sm">Student</span>
-                    <span className="text-[10px] text-navy-400 mt-0.5">Take exams</span>
-                  </button>
-
-                  {/* Teacher Option */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRole('teacher');
-                      setValidationError(null);
-                    }}
-                    className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all ${
-                      role === 'teacher'
-                        ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300 ring-2 ring-brand-500/20 shadow-sm font-semibold'
-                        : 'border-navy-200 dark:border-navy-700 hover:bg-navy-50 dark:hover:bg-navy-800 text-navy-700 dark:text-navy-300 font-medium'
-                    }`}
-                  >
-                    <School className="h-5 w-5 mb-1 text-teal-600 dark:text-teal-400" />
-                    <span className="text-sm">Teacher</span>
-                    <span className="text-[10px] text-navy-400 mt-0.5">Author & Grade</span>
-                  </button>
-
-                  {/* Administrator Option */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRole('admin');
-                      setValidationError(null);
-                    }}
-                    className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all ${
-                      role === 'admin'
-                        ? 'border-purple-500 bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 ring-2 ring-purple-500/20 shadow-sm font-semibold'
-                        : 'border-navy-200 dark:border-navy-700 hover:bg-navy-50 dark:hover:bg-navy-800 text-navy-700 dark:text-navy-300 font-medium'
-                    }`}
-                  >
-                    <Shield className="h-5 w-5 mb-1 text-purple-600 dark:text-purple-400" />
-                    <span className="text-sm">Administrator</span>
-                    <span className="text-[10px] text-navy-400 mt-0.5">Secured Setup</span>
-                  </button>
-                </div>
-              </div>
 
               {/* Administrator Security Notice */}
               {role === 'admin' && (
@@ -438,8 +439,9 @@ export const RegisterPage: React.FC = () => {
                 Sign in here
               </Link>
             </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );

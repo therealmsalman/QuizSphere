@@ -731,64 +731,64 @@ export const TeacherDashboardPage: React.FC = () => {
 
         {/* Metric Cards */}
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <Card>
-              <CardContent className="flex flex-col items-start gap-2 p-3 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
-              <div className="h-10 w-10 shrink-0 rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-400 flex items-center justify-center sm:h-12 sm:w-12">
-                <FileQuestion className="h-6 w-6" />
+          <Card hoverEffect>
+            <CardContent className="flex flex-col items-start gap-2 p-3.5 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
+              <div className="icon-3d-orb h-10 w-10 shrink-0 rounded-2xl bg-gradient-to-b from-brand-50 to-brand-100/80 text-brand-600 dark:from-brand-950 dark:to-brand-900/60 dark:text-brand-400 border border-brand-200/80 dark:border-brand-800 flex items-center justify-center sm:h-12 sm:w-12">
+                <FileQuestion className="h-5 w-5 sm:h-6 sm:w-6" />
               </div>
               <div className="min-w-0">
-                <p className="break-words text-[11px] font-medium text-navy-500 dark:text-navy-400 uppercase tracking-wide sm:text-xs sm:tracking-wider">
+                <p className="break-words text-[11px] font-bold text-navy-500 dark:text-navy-400 uppercase tracking-wide sm:text-xs sm:tracking-wider">
                   Total Quizzes
                 </p>
-                <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">
+                <h4 className="text-2xl font-extrabold tracking-tight text-navy-950 dark:text-white mt-0.5">
                   {quizzes.length}
                 </h4>
               </div>
             </CardContent>
           </Card>
 
-          <Card>
-              <CardContent className="flex flex-col items-start gap-2 p-3 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
-              <div className="h-10 w-10 shrink-0 rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-950 dark:text-teal-400 flex items-center justify-center sm:h-12 sm:w-12">
-                <Users className="h-6 w-6" />
+          <Card hoverEffect>
+            <CardContent className="flex flex-col items-start gap-2 p-3.5 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
+              <div className="icon-3d-orb h-10 w-10 shrink-0 rounded-2xl bg-gradient-to-b from-teal-50 to-teal-100/80 text-teal-600 dark:from-teal-950 dark:to-teal-900/60 dark:text-teal-400 border border-teal-200/80 dark:border-teal-800 flex items-center justify-center sm:h-12 sm:w-12">
+                <Users className="h-5 w-5 sm:h-6 sm:w-6" />
               </div>
               <div className="min-w-0">
-                <p className="break-words text-[11px] font-medium text-navy-500 dark:text-navy-400 uppercase tracking-wide sm:text-xs sm:tracking-wider">
+                <p className="break-words text-[11px] font-bold text-navy-500 dark:text-navy-400 uppercase tracking-wide sm:text-xs sm:tracking-wider">
                   Enrolled Students
                 </p>
-                <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">
+                <h4 className="text-2xl font-extrabold tracking-tight text-navy-950 dark:text-white mt-0.5">
                   {classes.reduce((acc, c) => acc + (c.student_count || 0), 0)}
                 </h4>
               </div>
             </CardContent>
           </Card>
 
-          <Card>
-              <CardContent className="flex flex-col items-start gap-2 p-3 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
-              <div className="h-10 w-10 shrink-0 rounded-xl bg-navy-100 text-navy-800 dark:bg-navy-800 dark:text-navy-200 flex items-center justify-center sm:h-12 sm:w-12">
-                <Sparkles className="h-6 w-6" />
+          <Card hoverEffect>
+            <CardContent className="flex flex-col items-start gap-2 p-3.5 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
+              <div className="icon-3d-orb h-10 w-10 shrink-0 rounded-2xl bg-gradient-to-b from-navy-50 to-navy-100 text-navy-800 dark:from-navy-800 dark:to-navy-900 dark:text-navy-200 border border-navy-200/80 dark:border-navy-700 flex items-center justify-center sm:h-12 sm:w-12">
+                <Sparkles className="h-5 w-5 sm:h-6 sm:w-6" />
               </div>
               <div className="min-w-0">
-                <p className="break-words text-[11px] font-medium text-navy-500 dark:text-navy-400 uppercase tracking-wide sm:text-xs sm:tracking-wider">
+                <p className="break-words text-[11px] font-bold text-navy-500 dark:text-navy-400 uppercase tracking-wide sm:text-xs sm:tracking-wider">
                   Active Banks
                 </p>
-                <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">
+                <h4 className="text-2xl font-extrabold tracking-tight text-navy-950 dark:text-white mt-0.5">
                   {banksCount}
                 </h4>
               </div>
             </CardContent>
           </Card>
 
-          <Card>
-              <CardContent className="flex flex-col items-start gap-2 p-3 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
-              <div className="h-10 w-10 shrink-0 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400 flex items-center justify-center sm:h-12 sm:w-12">
-                <CheckCircle2 className="h-6 w-6" />
+          <Card hoverEffect>
+            <CardContent className="flex flex-col items-start gap-2 p-3.5 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-4 sm:p-5">
+              <div className="icon-3d-orb h-10 w-10 shrink-0 rounded-2xl bg-gradient-to-b from-emerald-50 to-emerald-100/80 text-emerald-600 dark:from-emerald-950 dark:to-emerald-900/60 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800 flex items-center justify-center sm:h-12 sm:w-12">
+                <CheckCircle2 className="h-5 w-5 sm:h-6 sm:w-6" />
               </div>
               <div className="min-w-0">
-                <p className="break-words text-[11px] font-medium text-navy-500 dark:text-navy-400 uppercase tracking-wide sm:text-xs sm:tracking-wider">
+                <p className="break-words text-[11px] font-bold text-navy-500 dark:text-navy-400 uppercase tracking-wide sm:text-xs sm:tracking-wider">
                   Completed Attempts
                 </p>
-                <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-0.5">
+                <h4 className="text-2xl font-extrabold tracking-tight text-navy-950 dark:text-white mt-0.5">
                   {completedAttemptsCount}
                 </h4>
               </div>
@@ -798,15 +798,15 @@ export const TeacherDashboardPage: React.FC = () => {
 
         {/* Quizzes Management with Active / Archived Tabs */}
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-navy-200 dark:border-navy-800 pb-3">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-navy-200/80 dark:border-navy-800 pb-3">
+            <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-navy-100/80 dark:bg-navy-900 border border-navy-200/70 dark:border-navy-800">
               <button
                 type="button"
                 onClick={() => setActiveTab('active')}
-                className={`min-h-11 px-3 py-2 text-sm font-bold rounded-lg transition-colors ${
+                className={`min-h-10 px-3.5 py-1.5 text-xs sm:text-sm font-bold rounded-xl transition-all ${
                   activeTab === 'active'
-                    ? 'bg-brand-500 text-white shadow-sm'
-                    : 'text-navy-600 dark:text-navy-400 hover:bg-navy-100 dark:hover:bg-navy-800'
+                    ? 'btn-3d-primary text-white'
+                    : 'text-navy-600 dark:text-navy-400 hover:text-navy-950 dark:hover:text-white'
                 }`}
               >
                 <span className="sm:hidden">Active ({quizzes.filter((q) => !q.is_archived).length})</span>
@@ -815,10 +815,10 @@ export const TeacherDashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('archived')}
-                className={`min-h-11 px-3 py-2 text-sm font-bold rounded-lg transition-colors ${
+                className={`min-h-10 px-3.5 py-1.5 text-xs sm:text-sm font-bold rounded-xl transition-all ${
                   activeTab === 'archived'
-                    ? 'bg-brand-500 text-white shadow-sm'
-                    : 'text-navy-600 dark:text-navy-400 hover:bg-navy-100 dark:hover:bg-navy-800'
+                    ? 'btn-3d-primary text-white'
+                    : 'text-navy-600 dark:text-navy-400 hover:text-navy-950 dark:hover:text-white'
                 }`}
               >
                 <span className="sm:hidden">Archived ({quizzes.filter((q) => q.is_archived).length})</span>

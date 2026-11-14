@@ -738,21 +738,21 @@ export const ExaminationPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen min-h-[100dvh] bg-navy-50/40 dark:bg-navy-950 flex flex-col text-navy-900 dark:text-navy-50">
-      {/* Distraction-Free Header */}
-      <header className="sticky top-0 z-30 bg-white/95 dark:bg-navy-900/95 backdrop-blur border-b border-navy-200 dark:border-navy-800 px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4 sm:py-3">
+    <div className="min-h-screen min-h-[100dvh] bg-[#fafbfc] dark:bg-navy-950 bg-spatial-grid flex flex-col text-navy-900 dark:text-navy-50">
+      {/* 3D Floating Glass HUD Header */}
+      <header className="sticky top-0 z-30 bg-white/85 dark:bg-navy-900/85 backdrop-blur-xl border-b border-navy-200/80 dark:border-navy-800 shadow-[0_1px_0_0_rgba(255,255,255,0.8),0_8px_24px_-6px_rgba(15,23,42,0.05)] px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4 sm:py-3">
         <div className="max-w-5xl mx-auto flex min-w-0 items-center justify-between gap-2 sm:gap-4">
           <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-lg bg-gradient-to-b from-brand-50 to-brand-100/80 text-brand-700 dark:from-brand-950 dark:to-brand-900/60 dark:text-brand-300 border border-brand-200/90 dark:border-brand-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]">
                 {session.room_code}
               </span>
-              <h2 className="text-sm sm:text-base font-bold text-navy-950 dark:text-white truncate max-w-[10rem] sm:max-w-md">
+              <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-navy-950 dark:text-white truncate max-w-[10rem] sm:max-w-md">
                 Assessment Arena
               </h2>
             </div>
             <div className="hidden sm:flex items-center gap-3 text-xs text-navy-500 mt-0.5">
-              <span className="truncate max-w-48">{participant.student_name}</span>
+              <span className="truncate max-w-48 font-medium">{participant.student_name}</span>
               <span>•</span>
               <span className="capitalize">{session.mode.replace('_', ' ')}</span>
             </div>
@@ -762,34 +762,34 @@ export const ExaminationPage: React.FC = () => {
             {/* Autosave Status Pill */}
             <div className="hidden sm:flex items-center gap-1.5 text-xs">
               {autosaveIndicator === 'saved' ? (
-                <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
+                <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50/80 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/80 text-emerald-700 dark:text-emerald-300 font-semibold">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Autosaved
                 </span>
               ) : autosaveIndicator === 'error' ? (
-                <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
+                <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 text-amber-700 dark:text-amber-400 font-semibold">
                   <AlertCircle className="h-3.5 w-3.5" />
                   Save pending — will retry on submit
                 </span>
               ) : (
-                <span className="flex items-center gap-1 text-brand-600 dark:text-brand-400 font-medium">
+                <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-brand-50 dark:bg-brand-950/50 border border-brand-200 text-brand-700 dark:text-brand-400 font-semibold">
                   <Save className="h-3.5 w-3.5 animate-pulse" />
                   Saving...
                 </span>
               )}
             </div>
 
-            {/* Countdown Display */}
+            {/* 3D Tactile Countdown Display */}
             <div
-              className={`flex min-h-11 items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl font-mono font-bold text-xs sm:text-sm border shadow-sm ${
+              className={`flex min-h-11 items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl font-mono font-extrabold text-xs sm:text-sm border shadow-keycap dark:shadow-keycap-dark ${
                 timeLeftSeconds <= 60
                   ? 'bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 border-red-300 animate-pulse'
                   : timeLeftSeconds <= 300
                   ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-300'
-                  : 'bg-navy-50 dark:bg-navy-800 text-navy-900 dark:text-navy-100 border-navy-200 dark:border-navy-700'
+                  : 'bg-white dark:bg-navy-800 text-navy-900 dark:text-navy-100 border-navy-200/90 dark:border-navy-700'
               }`}
             >
-              <Clock className="h-4 w-4" />
+              <Clock className="h-4 w-4 text-brand-600 dark:text-brand-400" />
               <span>{formatTimer(timeLeftSeconds)}</span>
             </div>
 
@@ -807,160 +807,162 @@ export const ExaminationPage: React.FC = () => {
 
       {/* Teacher-Paced Locked Banner */}
       {isTeacherPaced && (
-        <div className="bg-brand-600 text-white text-xs font-semibold py-2 px-4 text-center flex items-center justify-center gap-2">
+        <div className="bg-gradient-to-r from-brand-600 via-teal-600 to-brand-600 text-white text-xs font-semibold py-2 px-4 text-center flex items-center justify-center gap-2 shadow-sm">
           <Lock className="h-3.5 w-3.5" />
           <span>Teacher-Paced Mode Active — Question navigation is controlled synchronously by your instructor.</span>
         </div>
       )}
 
       {/* Main Arena Content */}
-        <main className="flex-1 min-w-0 max-w-5xl w-full mx-auto px-3 py-4 pb-8 sm:p-6 space-y-4 sm:space-y-6">
-        {/* Progress & Navigation Bar */}
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-medium text-navy-500">
+      <main className="flex-1 min-w-0 max-w-4xl w-full mx-auto px-3 py-5 pb-10 sm:p-6 space-y-5 sm:space-y-6">
+        {/* 3D Recessed Progress Bar */}
+        <div className="space-y-2 p-3.5 rounded-2xl card-3d">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-semibold text-navy-600 dark:text-navy-300">
             <span>
               Question {currentIndex + 1} of {questions.length}
             </span>
-            <span>
+            <span className="text-brand-600 dark:text-brand-400">
               {answeredCount} of {questions.length} Answered ({Math.round((answeredCount / questions.length) * 100)}%)
             </span>
           </div>
-          <div className="h-2 w-full bg-navy-200 dark:bg-navy-800 rounded-full overflow-hidden">
+          <div className="h-2.5 w-full bg-navy-100 dark:bg-navy-800 rounded-full overflow-hidden shadow-inner p-0.5">
             <div
-              className="h-full bg-gradient-to-r from-brand-600 to-teal-500 transition-all duration-300"
+              className="h-full rounded-full bg-gradient-to-r from-brand-600 to-teal-400 transition-all duration-300 shadow-[0_0_8px_rgba(20,184,166,0.5)]"
               style={{ width: `${(answeredCount / questions.length) * 100}%` }}
             />
           </div>
         </div>
 
-        {/* Current Question Card */}
-        <Card className="shadow-sm">
-          <CardContent className="p-4 sm:p-8 space-y-5 sm:space-y-6">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-2">
-                <Badge variant="teal">{currentQ.type.replace('_', ' ')}</Badge>
-                <span className="text-xs font-semibold text-navy-400">
-                  {currentQ.marks} {currentQ.marks === 1 ? 'Mark' : 'Marks'}
-                </span>
-                {currentQ.negative_marks > 0 && (
-                  <span className="text-xs font-semibold text-red-500">
-                    (-{currentQ.negative_marks} on error)
+        {/* Current Question 3D Stage Card */}
+        <div className="p-1.5 rounded-3xl bg-gradient-to-b from-navy-100/80 to-navy-200/40 dark:from-navy-800/70 dark:to-navy-950 border border-navy-200/80 dark:border-navy-800 shadow-3d-md">
+          <Card className="rounded-[1.25rem]">
+            <CardContent className="p-5 sm:p-8 space-y-5 sm:space-y-6">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-center gap-2.5">
+                  <Badge variant="teal">{currentQ.type.replace('_', ' ')}</Badge>
+                  <span className="text-xs font-bold text-navy-500 dark:text-navy-400">
+                    {currentQ.marks} {currentQ.marks === 1 ? 'Mark' : 'Marks'}
                   </span>
-                )}
+                  {currentQ.negative_marks > 0 && (
+                    <span className="text-xs font-semibold text-red-500">
+                      (-{currentQ.negative_marks} on error)
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => toggleFlag(currentQ.id)}
+                  className={`btn-3d-outline px-3 py-1.5 rounded-xl border transition-all flex items-center gap-1.5 text-xs font-bold ${
+                    flaggedQuestions[currentQ.id]
+                      ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 text-amber-700 dark:text-amber-300'
+                      : 'border-navy-200 dark:border-navy-700 text-navy-500 hover:text-navy-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Flag className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">
+                    {flaggedQuestions[currentQ.id] ? 'Flagged for Review' : 'Flag Question'}
+                  </span>
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => toggleFlag(currentQ.id)}
-                className={`p-2 rounded-xl border transition-colors flex items-center gap-1.5 text-xs font-bold ${
-                  flaggedQuestions[currentQ.id]
-                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 text-amber-700 dark:text-amber-300'
-                    : 'border-navy-200 dark:border-navy-700 text-navy-400 hover:text-navy-700'
-                }`}
-              >
-                <Flag className="h-4 w-4" />
-                <span className="hidden sm:inline">
-                  {flaggedQuestions[currentQ.id] ? 'Flagged for Review' : 'Flag Question'}
-                </span>
-              </button>
-            </div>
+              {/* Clinical Vignette if applicable */}
+              {currentQ.clinical_scenario && (
+                <div className="p-4 rounded-2xl bg-gradient-to-b from-amber-50 to-amber-50/50 dark:from-amber-950/40 dark:to-amber-950/20 border border-amber-200/90 dark:border-amber-800/80 text-xs sm:text-sm text-navy-900 dark:text-navy-100 shadow-sm">
+                  <strong className="block text-amber-800 dark:text-amber-300 font-bold mb-1 uppercase text-xs tracking-wider">
+                    Clinical Vignette
+                  </strong>
+                  {currentQ.clinical_scenario}
+                </div>
+              )}
 
-            {/* Clinical Vignette if applicable */}
-            {currentQ.clinical_scenario && (
-              <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs sm:text-sm text-navy-900 dark:text-navy-100">
-                <strong className="block text-amber-800 dark:text-amber-300 font-bold mb-1 uppercase text-xs">
-                  Clinical Vignette
-                </strong>
-                {currentQ.clinical_scenario}
-              </div>
-            )}
+              {/* Diagnostic Image if applicable */}
+              {currentQ.media_url && (
+                <div className="max-h-72 overflow-hidden rounded-2xl border border-navy-200 dark:border-navy-800 flex justify-center bg-white dark:bg-navy-950 p-2 shadow-inner">
+                  <img
+                    src={currentQ.media_url}
+                    alt="Question Diagram"
+                    className="h-68 object-contain rounded-xl"
+                  />
+                </div>
+              )}
 
-            {/* Diagnostic Image if applicable */}
-            {currentQ.media_url && (
-              <div className="max-h-72 overflow-hidden rounded-xl border border-navy-200 dark:border-navy-800 flex justify-center bg-white dark:bg-navy-950">
-                <img
-                  src={currentQ.media_url}
-                  alt="Question Diagram"
-                  className="h-72 object-contain"
-                />
-              </div>
-            )}
+              {/* Question Prompt */}
+              <h3 className="text-lg sm:text-xl font-extrabold tracking-tight text-navy-950 dark:text-white leading-relaxed">
+                {currentQ.prompt}
+              </h3>
 
-            {/* Question Prompt */}
-            <h3 className="text-lg sm:text-xl font-bold text-navy-950 dark:text-white leading-relaxed">
-              {currentQ.prompt}
-            </h3>
+              {/* QUESTION RESPONSE INTERFACES — 3D Mechanical Keycap Choices */}
 
-            {/* QUESTION RESPONSE INTERFACES */}
+              {/* 1. Choice Options (Single Choice, Multiple Select, Image Based, Clinical Case) */}
+              {['single_choice', 'multiple_select', 'true_false', 'image_based', 'clinical_case'].includes(
+                currentQ.type
+              ) && currentQ.options && (
+                <div className="space-y-3 pt-2">
+                  {currentQ.options.map((opt, oIdx) => {
+                    const isMultiple = currentQ.type === 'multiple_select';
+                    const isSelected = isMultiple
+                      ? Array.isArray(selectedAnswers[currentQ.id]) &&
+                        (selectedAnswers[currentQ.id] as string[]).includes(opt.id)
+                      : selectedAnswers[currentQ.id] === opt.id;
 
-            {/* 1. Choice Options (Single Choice, Multiple Select, Image Based, Clinical Case) */}
-            {['single_choice', 'multiple_select', 'true_false', 'image_based', 'clinical_case'].includes(
-              currentQ.type
-            ) && currentQ.options && (
-              <div className="space-y-3 pt-2">
-                {currentQ.options.map((opt, oIdx) => {
-                  const isMultiple = currentQ.type === 'multiple_select';
-                  const isSelected = isMultiple
-                    ? Array.isArray(selectedAnswers[currentQ.id]) &&
-                      (selectedAnswers[currentQ.id] as string[]).includes(opt.id)
-                    : selectedAnswers[currentQ.id] === opt.id;
-
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={isSelected}
-                      onClick={() => handleSelectOption(currentQ.id, opt.id, isMultiple)}
-                      className={`min-h-14 w-full p-3 sm:p-4 text-left rounded-2xl border transition-all cursor-pointer flex items-center gap-3.5 touch-manipulation ${
-                        isSelected
-                          ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-950/40 text-navy-950 dark:text-white ring-2 ring-brand-500/30'
-                          : 'border-navy-200 dark:border-navy-800 bg-white dark:bg-navy-900 hover:border-navy-300 text-navy-800 dark:text-navy-200'
-                      }`}
-                    >
-                      <div
-                        className={`h-7 w-7 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 transition-colors ${
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => handleSelectOption(currentQ.id, opt.id, isMultiple)}
+                        className={`min-h-14 w-full p-3.5 sm:p-4 text-left rounded-2xl border transition-all duration-200 cursor-pointer flex items-center gap-3.5 touch-manipulation ${
                           isSelected
-                            ? 'bg-brand-600 text-white'
-                            : 'bg-navy-100 dark:bg-navy-800 text-navy-700 dark:text-navy-300'
+                            ? 'border-brand-500 bg-gradient-to-b from-brand-50/90 to-brand-100/50 dark:from-brand-950/60 dark:to-brand-900/30 text-navy-950 dark:text-white ring-2 ring-brand-500/30 shadow-[0_2px_0_0_#0d9488,0_8px_20px_-4px_rgba(20,184,166,0.2)] -translate-y-0.5'
+                            : 'btn-3d-outline border-navy-200/90 dark:border-navy-800 bg-white dark:bg-navy-900 hover:border-navy-300 dark:hover:border-navy-700 text-navy-800 dark:text-navy-200'
                         }`}
                       >
-                        {String.fromCharCode(65 + oIdx)}
-                      </div>
-                      <span className="text-sm font-medium flex-1">{opt.option_text}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+                        <div
+                          className={`h-8 w-8 rounded-xl flex items-center justify-center font-mono font-extrabold text-xs shrink-0 transition-all ${
+                            isSelected
+                              ? 'btn-3d-primary text-white'
+                              : 'bg-navy-100/80 dark:bg-navy-800 text-navy-700 dark:text-navy-300 border border-navy-200/80 dark:border-navy-700 shadow-keycap dark:shadow-keycap-dark'
+                          }`}
+                        >
+                          {String.fromCharCode(65 + oIdx)}
+                        </div>
+                        <span className="text-sm font-semibold flex-1">{opt.option_text}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
-            {/* 2. Short Answer / Fill in the blank */}
-            {['short_answer', 'fill_in_the_blank'].includes(currentQ.type) && (
-              <div className="pt-2">
-                <input
-                  type="text"
-                  value={(selectedAnswers[currentQ.id] as string) || ''}
-                  onChange={(e) => handleTextChange(currentQ.id, e.target.value)}
-                  placeholder="Type your answer here..."
-                  className="w-full rounded-xl border border-navy-300 dark:border-navy-700 bg-white dark:bg-navy-900 p-3.5 text-base text-navy-950 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                />
-              </div>
-            )}
+              {/* 2. Short Answer / Fill in the blank */}
+              {['short_answer', 'fill_in_the_blank'].includes(currentQ.type) && (
+                <div className="pt-2">
+                  <input
+                    type="text"
+                    value={(selectedAnswers[currentQ.id] as string) || ''}
+                    onChange={(e) => handleTextChange(currentQ.id, e.target.value)}
+                    placeholder="Type your answer here..."
+                    className="input-3d w-full rounded-2xl border border-navy-300 dark:border-navy-700 bg-white dark:bg-navy-950 p-4 text-base text-navy-950 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/20"
+                  />
+                </div>
+              )}
 
-            {/* 3. Numeric response */}
-            {currentQ.type === 'numeric' && (
-              <div className="pt-2">
-                <input
-                  type="number"
-                  step="any"
-                  value={(selectedAnswers[currentQ.id] as string) || ''}
-                  onChange={(e) => handleTextChange(currentQ.id, e.target.value)}
-                  placeholder="Enter numeric response (e.g. 9.81)..."
-                  className="w-full max-w-xs rounded-xl border border-navy-300 dark:border-navy-700 bg-white dark:bg-navy-900 p-3.5 text-lg font-mono font-bold text-navy-950 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                />
-              </div>
-            )}
-          </CardContent>
-        </Card>
+              {/* 3. Numeric response */}
+              {currentQ.type === 'numeric' && (
+                <div className="pt-2">
+                  <input
+                    type="number"
+                    step="any"
+                    value={(selectedAnswers[currentQ.id] as string) || ''}
+                    onChange={(e) => handleTextChange(currentQ.id, e.target.value)}
+                    placeholder="Enter numeric response (e.g. 9.81)..."
+                    className="input-3d w-full max-w-xs rounded-2xl border border-navy-300 dark:border-navy-700 bg-white dark:bg-navy-950 p-4 text-lg font-mono font-bold text-navy-950 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/20"
+                  />
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Navigation Controls */}
         <div className="flex items-center justify-between pt-2">

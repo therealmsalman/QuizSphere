@@ -64,6 +64,7 @@
 | **Stage 8** | UI polish, installable PWA, and current-checkout verification | 🟢 Completed | ✅ Verified (production build and all 126 unit tests pass; installable web manifest, app icons, service worker shell caching, and install prompt added) |
 | **Stage 9** | Android and narrow-screen usability pass | 🟢 Implemented | Responsive navigation, exam controls, form sizing, safe areas, and mobile modal behavior updated; browser device verification awaits Playwright Chromium. |
 | **Stage 10** | QuizSphere visual identity and Android icon refresh | 🟢 Implemented | New generated navy/teal assessment-orbit logo is wired into application branding and raster launcher icons. |
+| **Stage 11** | Minimal Luxury & 3D Spatial UI Transformation | 🟢 Completed | ✅ Verified (`npm run build` and UI/Auth/Role unit test suites passing with zero functional regressions) |
 
 *Legend: ⚪ Pending | 🟡 In Progress / Next Up | 🟢 Completed | 🔴 Blocked*
 
@@ -295,6 +296,14 @@
 - [x] Generated and reviewed a transparent, minimal QuizSphere assessment-orbit mark.
 - [x] Replaced the decorative star mark in the navigation, footer, login, registration, and password recovery headers.
 - [x] Created 192px, 512px, and Android maskable 512px launcher icons and wired them into the PWA manifest, browser favicon, Apple touch icon, and service-worker shell.
+
+### Stage 11: Minimal Luxury & 3D Spatial UI Transformation
+- [x] Extended Tailwind configuration (`tailwind.config.js`) with multi-layered 3D box shadows (`3d-sm`, `3d-md`, `3d-lg`, `3d-dark`, `keycap`, `keycap-dark`), `brand-950`, deep `navy-950`, and `float-slow` animation.
+- [x] Built a spatial 3D CSS surface system in `src/index.css` featuring `.surface-panel`, `.card-3d`, `.card-3d-interactive`, `.btn-3d-primary`, `.btn-3d-secondary`, `.btn-3d-outline`, `.btn-3d-danger`, `.input-3d`, `.icon-3d-orb`, `.perspective-stage`, `.stage-tilt-3d`, and `.bg-spatial-grid`.
+- [x] Upgraded all core UI primitives (`Button`, `Card`, `Badge`, `Input`, `Modal`, `EmptyState`, `ThemeToggle`) with tactile 3D top specular rim highlights, physical press-down states, and recessed input wells.
+- [x] Upgraded global layouts (`AppLayout`, `Navbar`, `Footer`, `TeacherLayout`, `AdminLayout`) with floating glassmorphic headers, recessed segmented pill navigation, and floating 3D sidebar docks.
+- [x] Redesigned `LandingPage` with a minimal luxury hero, 3D sculpted Room PIN command dock, interactive **3D Perspective Classroom Telemetry Stage**, 3D Bento delivery modes grid, and 3D dark security vault section.
+- [x] Upgraded Authentication (`LoginPage`, `RegisterPage`, `ForgotPasswordPage`, `ResetPasswordPage`), Student Portal (`StudentJoinPage`, `ExaminationPage` with 3D mechanical keycap option buttons and floating glass HUD, `ResultsPage`), Teacher Portal (`TeacherDashboardPage`, `TeacherHistoryPage`, `QuestionBankPage`), and Admin Portal (`AdminDashboardPage`) while preserving 100% of existing functionality, accessibility labels, and responsive constraints.
 
 ---
 

@@ -197,10 +197,10 @@ export const TeacherHistoryPage: React.FC = () => {
 };
 
 const SummaryCard: React.FC<{ label: string; value: React.ReactNode; icon: React.ReactNode; detail?: string }> = ({ label, value, icon, detail }) => (
-  <Card>
-    <CardContent className="flex min-w-0 items-center gap-3 p-4">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">{icon}</span>
-      <div className="min-w-0"><p className="truncate text-xs font-semibold text-navy-500">{label}</p><p className="text-xl font-black text-navy-950 dark:text-white">{value}</p>{detail && <p className="truncate text-[10px] text-navy-400">{detail}</p>}</div>
+  <Card hoverEffect>
+    <CardContent className="flex min-w-0 items-center gap-3.5 p-4">
+      <span className="icon-3d-orb flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-brand-50 to-brand-100/80 text-brand-700 border border-brand-200/80 dark:border-brand-800 dark:from-brand-950/60 dark:to-brand-900/40 dark:text-brand-300">{icon}</span>
+      <div className="min-w-0"><p className="truncate text-xs font-bold uppercase tracking-wider text-navy-500">{label}</p><p className="text-xl font-black tracking-tight text-navy-950 dark:text-white">{value}</p>{detail && <p className="truncate text-[10px] text-navy-400">{detail}</p>}</div>
     </CardContent>
   </Card>
 );

@@ -12,8 +12,8 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   return (
     <div
-      className={`bg-white dark:bg-navy-900 border border-navy-200/80 dark:border-navy-800 rounded-xl shadow-sm overflow-hidden transition-all ${
-        hoverEffect ? 'hover:shadow-md hover:border-navy-300 dark:hover:border-navy-700' : ''
+      className={`card-3d overflow-hidden ${
+        hoverEffect ? 'card-3d-interactive' : ''
       } ${className}`}
       {...props}
     >
@@ -28,7 +28,10 @@ export const CardHeader: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   ...props
 }) => {
   return (
-    <div className={`px-6 py-4 border-b border-navy-100 dark:border-navy-800 ${className}`} {...props}>
+    <div
+      className={`px-6 py-4 border-b border-navy-100/80 dark:border-navy-800/80 bg-gradient-to-b from-white to-navy-50/30 dark:from-navy-900 dark:to-navy-900/50 ${className}`}
+      {...props}
+    >
       {children}
     </div>
   );
@@ -41,7 +44,7 @@ export const CardTitle: React.FC<React.HTMLAttributes<HTMLHeadingElement>> = ({
 }) => {
   return (
     <h3
-      className={`text-lg font-semibold text-navy-900 dark:text-navy-50 tracking-tight ${className}`}
+      className={`text-lg font-bold text-navy-950 dark:text-navy-50 tracking-tight ${className}`}
       {...props}
     >
       {children}
@@ -80,7 +83,7 @@ export const CardFooter: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
 }) => {
   return (
     <div
-      className={`px-6 py-4 bg-navy-50/50 dark:bg-navy-950/40 border-t border-navy-100 dark:border-navy-800 flex items-center justify-between ${className}`}
+      className={`px-6 py-4 bg-navy-50/60 dark:bg-navy-950/50 border-t border-navy-100/80 dark:border-navy-800/80 flex items-center justify-between ${className}`}
       {...props}
     >
       {children}

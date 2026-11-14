@@ -21,25 +21,25 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const baseClasses =
-    'inline-flex min-h-11 items-center justify-center font-medium rounded-lg transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed select-none touch-manipulation';
+    'relative inline-flex min-h-11 items-center justify-center font-semibold tracking-tight rounded-xl transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed select-none touch-manipulation';
 
   const variantClasses = {
     primary:
-      'bg-brand-600 hover:bg-brand-700 text-white shadow-sm hover:shadow focus:ring-brand-500 active:bg-brand-800',
+      'btn-3d-primary text-white border border-brand-500/80 focus:ring-brand-500',
     secondary:
-      'bg-navy-900 hover:bg-navy-800 text-white shadow-sm focus:ring-navy-600 dark:bg-navy-800 dark:hover:bg-navy-700',
+      'btn-3d-secondary text-white border border-navy-700/80 focus:ring-navy-600 dark:border-navy-700',
     outline:
-      'border border-navy-300 hover:bg-navy-50 text-navy-800 focus:ring-brand-500 dark:border-navy-700 dark:text-navy-200 dark:hover:bg-navy-900',
+      'btn-3d-outline border border-navy-200/90 hover:border-navy-300 text-navy-800 focus:ring-brand-500 dark:border-navy-700/90 dark:text-navy-100 dark:hover:border-navy-600',
     ghost:
-      'text-navy-700 hover:bg-navy-100 hover:text-navy-900 focus:ring-navy-400 dark:text-navy-300 dark:hover:bg-navy-800 dark:hover:text-white',
+      'text-navy-600 hover:bg-navy-100/80 hover:text-navy-950 focus:ring-navy-400 dark:text-navy-300 dark:hover:bg-navy-800/70 dark:hover:text-white',
     danger:
-      'bg-red-600 hover:bg-red-700 text-white shadow-sm focus:ring-red-500 active:bg-red-800',
+      'btn-3d-danger text-white border border-red-500/80 focus:ring-red-500',
   };
 
   const sizeClasses = {
-    sm: 'text-xs px-3 py-1.5 gap-1.5',
+    sm: 'text-xs px-3.5 py-1.5 gap-1.5',
     md: 'text-sm px-4 py-2 gap-2',
-    lg: 'text-base px-5 py-2.5 gap-2.5',
+    lg: 'text-sm sm:text-base px-5 py-2.5 gap-2.5',
   };
 
   return (

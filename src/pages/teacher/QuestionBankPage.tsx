@@ -182,7 +182,7 @@ export const QuestionBankPage: React.FC = () => {
             <select
               value={selectedSubject}
               onChange={(e) => setSelectedSubject(e.target.value)}
-              className="w-full rounded-lg border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-900 py-2 px-3 text-sm text-navy-900 dark:text-navy-50"
+              className="w-full rounded-xl input-3d py-2.5 px-3.5 text-sm font-medium text-navy-900 dark:text-navy-50"
             >
               <option value="all">All Disciplines</option>
               <option value="biology">Biology</option>
@@ -196,9 +196,11 @@ export const QuestionBankPage: React.FC = () => {
         {/* Bank Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {filteredBanks.length === 0 ? (
-            <div className="md:col-span-2 text-center py-16 border-2 border-dashed border-navy-200 dark:border-navy-800 rounded-2xl text-navy-500">
-              <Database className="h-10 w-10 mx-auto text-navy-400 mb-2" />
-              <p className="font-semibold text-navy-800 dark:text-navy-200">No questions available yet.</p>
+            <div className="md:col-span-2 text-center py-16 card-3d rounded-2xl text-navy-500">
+              <div className="h-14 w-14 rounded-2xl icon-3d-orb flex items-center justify-center mx-auto mb-3 text-navy-400">
+                <Database className="h-7 w-7" />
+              </div>
+              <p className="font-bold text-navy-800 dark:text-navy-200">No questions available yet.</p>
               <p className="text-xs text-navy-400 mt-1">Create a new item bank to start curating reusable questions.</p>
             </div>
           ) : (
@@ -206,7 +208,7 @@ export const QuestionBankPage: React.FC = () => {
               <Card key={bank.id} hoverEffect className="flex flex-col justify-between">
                 <CardContent className="p-6 space-y-4">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="h-10 w-10 rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-400 flex items-center justify-center shrink-0">
+                    <div className="h-10 w-10 rounded-xl icon-3d-orb text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
                       <Database className="h-5 w-5" />
                     </div>
                     <div className="flex items-center gap-1.5">

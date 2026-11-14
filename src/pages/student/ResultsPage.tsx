@@ -280,7 +280,7 @@ export const ResultsPage: React.FC = () => {
         /* ========================================================================= */
         <div className="space-y-8">
           {/* Header & Controls Bar */}
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white dark:bg-navy-900 p-6 rounded-2xl border border-navy-200 dark:border-navy-800 shadow-sm">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 card-3d p-6">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <Badge variant="teal">ROOM {analytics.room_code}</Badge>
@@ -288,7 +288,7 @@ export const ResultsPage: React.FC = () => {
                   {isResultsReleased ? 'Results Released' : 'Results Withheld'}
                 </Badge>
               </div>
-              <h2 className="text-2xl font-black text-navy-950 dark:text-white">
+              <h2 className="text-2xl font-black tracking-tight text-navy-950 dark:text-white">
                 {analytics.quiz_title}
               </h2>
               <p className="text-xs text-navy-500">
@@ -302,7 +302,7 @@ export const ResultsPage: React.FC = () => {
                 variant={isResultsReleased ? 'secondary' : 'primary'}
                 size="md"
                 onClick={handleToggleRelease}
-                leftIcon={isResultsReleased ? <Lock className="h-4 w-4 text-amber-500" /> : <Sparkles className="h-4 w-4" />}
+                leftIcon={isResultsReleased ? <Lock className="h-4 w-4 text-amber-400" /> : <Sparkles className="h-4 w-4" />}
               >
                 {isResultsReleased ? 'Withhold Results from Students' : 'Release Results to Students'}
               </Button>
@@ -321,26 +321,26 @@ export const ResultsPage: React.FC = () => {
 
           {/* KPI Summary Cards */}
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
-            <Card>
+            <Card hoverEffect>
               <CardContent className="p-5">
-                <span className="text-xs font-semibold text-navy-500 uppercase tracking-wider">
+                <span className="text-xs font-bold text-navy-500 uppercase tracking-wider">
                   Class Average
                 </span>
-                <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-1">
+                <h4 className="text-2xl font-extrabold tracking-tight text-navy-950 dark:text-white mt-1">
                   {analytics.class_average_percentage}%
                 </h4>
-                <p className="text-xs text-emerald-600 mt-1 font-medium">
+                <p className="text-xs text-emerald-600 mt-1 font-semibold">
                   Median: {analytics.median_percentage}%
                 </p>
               </CardContent>
             </Card>
 
-            <Card>
+            <Card hoverEffect>
               <CardContent className="p-5">
-                <span className="text-xs font-semibold text-navy-500 uppercase tracking-wider">
+                <span className="text-xs font-bold text-navy-500 uppercase tracking-wider">
                   Pass Rate
                 </span>
-                <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-1">
+                <h4 className="text-2xl font-extrabold tracking-tight text-navy-950 dark:text-white mt-1">
                   {analytics.pass_rate_percentage}%
                 </h4>
                 <p className="text-xs text-navy-500 mt-1">
@@ -349,12 +349,12 @@ export const ResultsPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card hoverEffect>
               <CardContent className="p-5">
-                <span className="text-xs font-semibold text-navy-500 uppercase tracking-wider">
+                <span className="text-xs font-bold text-navy-500 uppercase tracking-wider">
                   Score Range
                 </span>
-                <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-1">
+                <h4 className="text-2xl font-extrabold tracking-tight text-navy-950 dark:text-white mt-1">
                   {analytics.lowest_score}% – {analytics.highest_score}%
                 </h4>
                 <p className="text-xs text-navy-500 mt-1">
@@ -363,12 +363,12 @@ export const ResultsPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card hoverEffect>
               <CardContent className="p-5">
-                <span className="text-xs font-semibold text-navy-500 uppercase tracking-wider">
+                <span className="text-xs font-bold text-navy-500 uppercase tracking-wider">
                   Submissions
                 </span>
-                <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-1">
+                <h4 className="text-2xl font-extrabold tracking-tight text-navy-950 dark:text-white mt-1">
                   {analytics.total_submissions} / {analytics.total_participants}
                 </h4>
                 <p className="text-xs text-navy-500 mt-1">
@@ -379,12 +379,12 @@ export const ResultsPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card hoverEffect>
               <CardContent className="p-5">
-                <span className="text-xs font-semibold text-navy-500 uppercase tracking-wider">
+                <span className="text-xs font-bold text-navy-500 uppercase tracking-wider">
                   Avg. Time Taken
                 </span>
-                <h4 className="text-2xl font-bold text-navy-900 dark:text-white mt-1">
+                <h4 className="text-2xl font-extrabold tracking-tight text-navy-950 dark:text-white mt-1">
                   {Math.floor(analytics.average_duration_seconds / 60)}m {analytics.average_duration_seconds % 60}s
                 </h4>
                 <p className="text-xs text-navy-500 mt-1">

@@ -25,6 +25,7 @@
 - ↩️ **Protected Active Attempts:** Android hardware back and browser back ask for confirmation before leaving an in-progress exam; students can cancel and continue.
 - 🔒 **Zero-Trust Security & Integrity:** Answer keys are strictly hidden from students before submission. Correct-option IDs are rebuilt from the saved quiz options, and grading, scores, and time-checks are computed by authoritative PostgreSQL stored procedures.
 - 🛠️ **Administrator Portal:** User role assignment, global room oversight, audit logging, and platform metrics.
+- ✨ **Minimal Luxury & 3D Spatial UI:** Engineered with a tactile 3D design system featuring multi-layered elevation, top specular rim highlights, physical keycap controls (`shadow-keycap`), recessed 3D input wells (`input-3d`), an interactive 3D perspective classroom telemetry stage, and a spatial grid architecture across light and dark modes.
 
 ---
 

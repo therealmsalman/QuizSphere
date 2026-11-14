@@ -24,15 +24,15 @@ export const RequireRole: React.FC<RequireRoleProps> = ({ allowedRoles, children
 
   if (!isAuthenticated || !allowedRoles.includes(role)) {
     return (
-      <div className="flex-1 flex items-center justify-center p-6 text-center bg-navy-50/50 dark:bg-navy-950/60 min-h-[60vh]">
-        <div className="max-w-md p-8 rounded-2xl bg-white dark:bg-navy-900 border border-navy-200 dark:border-navy-800 shadow-md space-y-4">
-          <div className="h-14 w-14 rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400 flex items-center justify-center mx-auto">
+      <div className="flex-1 flex items-center justify-center p-6 text-center min-h-[60vh]">
+        <div className="max-w-md p-8 rounded-3xl card-3d space-y-4">
+          <div className="icon-3d-orb h-14 w-14 rounded-2xl bg-gradient-to-b from-rose-50 to-rose-100/80 text-rose-600 dark:from-rose-950 dark:to-rose-900/60 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800 flex items-center justify-center mx-auto">
             <ShieldAlert className="h-7 w-7" />
           </div>
-          <h2 className="text-xl font-bold text-navy-950 dark:text-white">
+          <h2 className="text-xl font-extrabold tracking-tight text-navy-950 dark:text-white">
             Permission Restricted
           </h2>
-          <p className="text-sm text-navy-600 dark:text-navy-400">
+          <p className="text-sm text-navy-600 dark:text-navy-400 leading-relaxed">
             This workspace requires{' '}
             <span className="font-semibold text-brand-600 dark:text-brand-400">
               {allowedRoles.join(' or ')}
