@@ -1454,6 +1454,16 @@ export const QuizEditorPage: React.FC = () => {
         onClose={() => setIsImportModalOpen(false)}
         title="Import Assessment from JSON"
         maxWidth="lg"
+        footer={
+          <div className="flex w-full sm:w-auto items-center justify-end gap-2">
+            <Button variant="ghost" size="sm" className="flex-1 sm:flex-initial" onClick={() => setIsImportModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" className="flex-1 sm:flex-initial" onClick={handleValidateAndImport}>
+              Validate &amp; Import
+            </Button>
+          </div>
+        }
       >
         <div className="space-y-4">
           <p className="text-xs text-navy-600 dark:text-navy-300">
@@ -1475,14 +1485,14 @@ export const QuizEditorPage: React.FC = () => {
           )}
 
           <textarea
-            rows={10}
+            rows={8}
             value={importJsonText}
             onChange={(e) => setImportJsonText(e.target.value)}
             placeholder='{ "title": "My Quiz", "questions": [ ... ] }'
-            className="w-full rounded-xl border border-navy-200 dark:border-navy-700 bg-navy-50/50 dark:bg-navy-950 p-3 font-mono text-xs text-navy-900 dark:text-navy-100"
+            className="input-3d w-full rounded-xl border border-navy-200 dark:border-navy-700 bg-navy-50/50 dark:bg-navy-950 p-3 font-mono text-xs text-navy-900 dark:text-navy-100"
           />
 
-          <div className="flex items-center justify-between">
+          <div>
             <input
               type="file"
               accept=".json,application/json"
@@ -1497,17 +1507,8 @@ export const QuizEditorPage: React.FC = () => {
                   reader.readAsText(file);
                 }
               }}
-              className="text-xs text-navy-500"
+              className="w-full text-xs text-navy-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 dark:file:bg-brand-950 dark:file:text-brand-300"
             />
-
-            <div className="flex gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setIsImportModalOpen(false)}>
-                Cancel
-              </Button>
-              <Button variant="primary" size="sm" onClick={handleValidateAndImport}>
-                Validate &amp; Import
-              </Button>
-            </div>
           </div>
         </div>
       </Modal>
@@ -1518,16 +1519,31 @@ export const QuizEditorPage: React.FC = () => {
         onClose={() => setIsBankModalOpen(false)}
         title="Curated Question Bank Items"
         maxWidth="lg"
+        footer={
+          <div className="flex w-full items-center justify-between gap-2">
+            <span className="text-xs text-navy-500">{bankQuestions.length} items</span>
+            <div className="flex gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setIsBankModalOpen(false)}>
+                Done
+              </Button>
+              {bankQuestions.length > 0 && (
+                <Button variant="primary" size="sm" onClick={handleImportAllBankQuestions}>
+                  Import All Questions
+                </Button>
+              )}
+            </div>
+          </div>
+        }
       >
         <div className="space-y-4">
-          <div className="flex items-center gap-3">
-            <label className="text-xs font-bold uppercase tracking-wider text-navy-500">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+            <label className="text-xs font-bold uppercase tracking-wider text-navy-500 shrink-0">
               Select Bank:
             </label>
             <select
               value={selectedBankId}
               onChange={(e) => handleBankChange(e.target.value)}
-              className="flex-1 rounded-lg border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-900 py-1.5 px-3 text-xs"
+              className="input-3d flex-1 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-900 py-2 px-3 text-xs"
             >
               {questionBanks.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -1537,7 +1553,7 @@ export const QuizEditorPage: React.FC = () => {
             </select>
           </div>
 
-          <div className="max-h-96 overflow-y-auto space-y-2 border rounded-xl p-3 border-navy-100 dark:border-navy-800">
+          <div className="max-h-80 overflow-y-auto space-y-2 border rounded-xl p-3 border-navy-100 dark:border-navy-800">
             {bankQuestions.length === 0 ? (
               <p className="text-xs text-center py-8 text-navy-400">
                 No questions found in this question bank.
@@ -1570,20 +1586,6 @@ export const QuizEditorPage: React.FC = () => {
                 </div>
               ))
             )}
-          </div>
-
-          <div className="flex justify-between items-center pt-2">
-            <span className="text-xs text-navy-500">{bankQuestions.length} bank questions available</span>
-            <div className="flex gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setIsBankModalOpen(false)}>
-                Done
-              </Button>
-              {bankQuestions.length > 0 && (
-                <Button variant="primary" size="sm" onClick={handleImportAllBankQuestions}>
-                  Import All Questions
-                </Button>
-              )}
-            </div>
           </div>
         </div>
       </Modal>

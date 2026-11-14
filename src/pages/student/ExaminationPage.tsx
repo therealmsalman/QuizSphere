@@ -1008,6 +1008,23 @@ export const ExaminationPage: React.FC = () => {
         onClose={() => setIsSubmitModalOpen(false)}
         title="Confirm Examination Submission"
         maxWidth="md"
+        footer={
+          <div className="flex w-full sm:w-auto justify-end gap-2">
+            <Button variant="ghost" size="sm" className="flex-1 sm:flex-initial" onClick={() => setIsSubmitModalOpen(false)}>
+              Keep Reviewing
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              className="flex-1 sm:flex-initial"
+              onClick={handleSubmit}
+              isLoading={isSubmitting}
+              rightIcon={<Send className="h-4 w-4" />}
+            >
+              {isSubmitting ? 'Grading & Submitting...' : 'Yes, Finalize Submission'}
+            </Button>
+          </div>
+        }
       >
         <div className="space-y-4">
           <p className="text-sm text-navy-600 dark:text-navy-300">
@@ -1039,21 +1056,6 @@ export const ExaminationPage: React.FC = () => {
               <span>You have {unansweredCount} unanswered questions. Unanswered questions receive 0 marks.</span>
             </div>
           )}
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-navy-100 dark:border-navy-800">
-            <Button variant="ghost" size="sm" onClick={() => setIsSubmitModalOpen(false)}>
-              Keep Reviewing
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleSubmit}
-              isLoading={isSubmitting}
-              rightIcon={<Send className="h-4 w-4" />}
-            >
-              {isSubmitting ? 'Grading & Submitting...' : 'Yes, Finalize Submission'}
-            </Button>
-          </div>
         </div>
       </Modal>
 
@@ -1063,12 +1065,8 @@ export const ExaminationPage: React.FC = () => {
         title="Leave this exam?"
         description="Your saved answers will remain recorded."
         maxWidth="sm"
-      >
-        <div className="space-y-4">
-          <p className="text-sm text-navy-600 dark:text-navy-300">
-            You are in the middle of an assessment. Do you want to leave the exam now?
-          </p>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        footer={
+          <div className="flex w-full sm:w-auto flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="ghost" size="sm" onClick={() => setIsLeaveExamModalOpen(false)}>
               Stay in exam
             </Button>
@@ -1076,6 +1074,12 @@ export const ExaminationPage: React.FC = () => {
               Leave exam
             </Button>
           </div>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-navy-600 dark:text-navy-300">
+            You are in the middle of an assessment. Do you want to leave the exam now?
+          </p>
         </div>
       </Modal>
     </div>

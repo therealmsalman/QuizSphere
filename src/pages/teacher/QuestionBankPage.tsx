@@ -262,8 +262,18 @@ export const QuestionBankPage: React.FC = () => {
         onClose={() => setIsCreateModalOpen(false)}
         title="Create New Question Bank"
         maxWidth="md"
+        footer={
+          <div className="flex w-full sm:w-auto justify-end gap-2">
+            <Button variant="ghost" size="sm" type="button" className="flex-1 sm:flex-initial" onClick={() => setIsCreateModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" type="submit" form="create-bank-form" className="flex-1 sm:flex-initial">
+              Create Question Bank
+            </Button>
+          </div>
+        }
       >
-        <form onSubmit={handleCreateBank} className="space-y-4">
+        <form id="create-bank-form" onSubmit={handleCreateBank} className="space-y-4">
           <Input
             label="Item Bank Name"
             value={newBankName}
@@ -294,7 +304,7 @@ export const QuestionBankPage: React.FC = () => {
             <select
               value={newBankDifficulty}
               onChange={(e) => setNewBankDifficulty(e.target.value as 'easy' | 'medium' | 'hard')}
-              className="w-full rounded-lg border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-900 py-2 px-3 text-sm"
+              className="input-3d w-full rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-900 py-2.5 px-3 text-sm"
             >
               <option value="easy">Easy (Introductory)</option>
               <option value="medium">Medium (Standard College)</option>
@@ -311,17 +321,8 @@ export const QuestionBankPage: React.FC = () => {
               value={newBankDescription}
               onChange={(e) => setNewBankDescription(e.target.value)}
               placeholder="Describe curriculum focus, target learning outcomes..."
-              className="w-full rounded-lg border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-900 p-2 text-xs"
+              className="input-3d w-full rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-900 p-2.5 text-xs"
             />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-navy-100 dark:border-navy-800">
-            <Button variant="ghost" size="sm" type="button" onClick={() => setIsCreateModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" size="sm" type="submit">
-              Create Question Bank
-            </Button>
           </div>
         </form>
       </Modal>

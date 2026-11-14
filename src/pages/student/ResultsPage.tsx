@@ -836,8 +836,32 @@ export const ResultsPage: React.FC = () => {
           onClose={() => setGradingModalData(null)}
           title={`Inspect & Grade Response: ${gradingModalData.studentName}`}
           maxWidth="lg"
+          footer={
+            <div className="flex w-full sm:w-auto items-center justify-end gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                className="flex-1 sm:flex-initial"
+                onClick={() => setGradingModalData(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                className="flex-1 sm:flex-initial"
+                isLoading={isSavingScore}
+                onClick={handleSaveManualScore}
+                leftIcon={<Check className="h-4 w-4" />}
+              >
+                Save Score Override
+              </Button>
+            </div>
+          }
         >
-          <div className="space-y-5">
+          <div className="space-y-4">
             {/* Question Details */}
             <div className="space-y-1">
               <span className="text-xs font-bold text-brand-600 uppercase">
@@ -898,7 +922,7 @@ export const ResultsPage: React.FC = () => {
                     max={gradingModalData.question.marks}
                     value={manualScoreInput}
                     onChange={(e) => setManualScoreInput(Number(e.target.value))}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-sm font-bold text-navy-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    className="input-3d w-full px-3.5 py-2.5 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-sm font-bold text-navy-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
                   />
                 </div>
 
@@ -936,29 +960,8 @@ export const ResultsPage: React.FC = () => {
                   value={manualFeedbackInput}
                   onChange={(e) => setManualFeedbackInput(e.target.value)}
                   placeholder="Provide individualized feedback on why credit was awarded or points deducted..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-sm text-navy-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  className="input-3d w-full px-3.5 py-2.5 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-sm text-navy-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
                 />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="md"
-                  onClick={() => setGradingModalData(null)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  isLoading={isSavingScore}
-                  onClick={handleSaveManualScore}
-                  leftIcon={<Check className="h-4 w-4" />}
-                >
-                  Save Score Override
-                </Button>
               </div>
             </div>
           </div>

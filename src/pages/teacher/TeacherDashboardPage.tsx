@@ -30,6 +30,7 @@ import { TeacherLayout } from '../../components/layout/TeacherLayout';
 import { Card, CardContent } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
 import { Badge } from '../../components/common/Badge';
+import { Modal } from '../../components/common/Modal';
 import { quizService } from '../../services/quizService';
 import { sessionService } from '../../services/sessionService';
 import { classService } from '../../services/classService';
@@ -382,17 +383,18 @@ export const TeacherDashboardPage: React.FC = () => {
               Welcome back, {profile?.full_name || 'Dr. Sarah Mitchell'}. Oversee your classes and assessments.
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
             <Button
               variant="secondary"
               size="md"
+              className="flex-1 sm:flex-initial"
               onClick={() => handleOpenLaunchModal()}
-              leftIcon={<Radio className="h-4 w-4 text-brand-600" />}
+              leftIcon={<Radio className="h-4 w-4 text-brand-400" />}
             >
               Launch Live Assessment
             </Button>
-            <Link to="/quizzes/new">
-              <Button variant="primary" size="md" leftIcon={<PlusCircle className="h-4 w-4" />}>
+            <Link to="/quizzes/new" className="flex-1 sm:flex-initial">
+              <Button variant="primary" size="md" className="w-full sm:w-auto" leftIcon={<PlusCircle className="h-4 w-4" />}>
                 Create New Quiz
               </Button>
             </Link>
@@ -488,7 +490,7 @@ export const TeacherDashboardPage: React.FC = () => {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {activeSession.status === 'waiting' && (
                       <Button
                         variant="primary"
@@ -1032,280 +1034,243 @@ export const TeacherDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Launch Live Assessment Modal */}
-      {showLaunchModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/70 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white dark:bg-navy-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-navy-200 dark:border-navy-800 space-y-6">
-            <div className="flex items-center justify-between border-b border-navy-100 dark:border-navy-800 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="h-9 w-9 rounded-xl bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center">
-                  <Radio className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-navy-950 dark:text-white">
-                    Launch Live Assessment Room
-                  </h3>
-                  <p className="text-xs text-navy-500">
-                    Host a real-time testing session for students with room code
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowLaunchModal(false)}
-                className="p-1 rounded-lg hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-400 hover:text-navy-600"
+      {/* Launch Live Assessment Modal — Native Mobile Bottom-Sheet with Pinned Footer */}
+      <Modal
+        isOpen={showLaunchModal}
+        onClose={() => setShowLaunchModal(false)}
+        title="Launch Live Assessment Room"
+        description="Host a real-time testing session for students with room code"
+        maxWidth="xl"
+        footer={
+          <div className="flex w-full sm:w-auto items-center justify-end gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              className="flex-1 sm:flex-initial"
+              onClick={() => setShowLaunchModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="launch-assessment-form"
+              variant="primary"
+              size="md"
+              className="flex-1 sm:flex-initial"
+              isLoading={launchLoading}
+              leftIcon={<Zap className="h-4 w-4" />}
+            >
+              Launch Room Now
+            </Button>
+          </div>
+        }
+      >
+        <form id="launch-assessment-form" onSubmit={handleLaunchSubmit} className="space-y-4 sm:space-y-5">
+          {/* Quiz Selection */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-300">
+              Select Assessment
+            </label>
+            <select
+              value={launchQuizId}
+              onChange={(e) => setLaunchQuizId(e.target.value)}
+              className="input-3d w-full px-3.5 py-2.5 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-sm font-semibold text-navy-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              {quizzes.map((q) => (
+                <option key={q.id} value={q.id}>
+                  {q.title} ({q.question_count ?? q.questions?.length ?? 0} Qs • {q.difficulty})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Assessment Mode */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-300">
+              Assessment Flow Mode
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div
+                onClick={() => setLaunchMode('student_paced')}
+                className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                  launchMode === 'student_paced'
+                    ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-950/50 ring-1 ring-brand-500 shadow-[0_2px_0_0_#0d9488]'
+                    : 'border-navy-200 dark:border-navy-800 hover:border-navy-300 bg-white dark:bg-navy-950/60'
+                }`}
               >
-                <X className="h-5 w-5" />
-              </button>
+                <div className="font-bold text-xs text-navy-900 dark:text-white">
+                  Student-Paced
+                </div>
+                <p className="text-[11px] text-navy-500 mt-0.5 leading-snug">
+                  Students advance at their own pace. Full navigation allowed.
+                </p>
+              </div>
+
+              <div
+                onClick={() => setLaunchMode('teacher_paced')}
+                className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                  launchMode === 'teacher_paced'
+                    ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-950/50 ring-1 ring-brand-500 shadow-[0_2px_0_0_#0d9488]'
+                    : 'border-navy-200 dark:border-navy-800 hover:border-navy-300 bg-white dark:bg-navy-950/60'
+                }`}
+              >
+                <div className="font-bold text-xs text-navy-900 dark:text-white">
+                  Teacher-Paced
+                </div>
+                <p className="text-[11px] text-navy-500 mt-0.5 leading-snug">
+                  Instructor controls question transitions for all connected students.
+                </p>
+              </div>
+
+              <div
+                onClick={() => setLaunchMode('practice')}
+                className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                  launchMode === 'practice'
+                    ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-950/50 ring-1 ring-brand-500 shadow-[0_2px_0_0_#0d9488]'
+                    : 'border-navy-200 dark:border-navy-800 hover:border-navy-300 bg-white dark:bg-navy-950/60'
+                }`}
+              >
+                <div className="font-bold text-xs text-navy-900 dark:text-white">Practice</div>
+                <p className="text-[11px] text-navy-500 mt-0.5 leading-snug">
+                  Instant feedback and answers visible after each question.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Duration and Room PIN — 2 columns even on mobile for compact Android layout */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-300 block">
+                Time Limit (Mins)
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="180"
+                value={launchDuration}
+                onChange={(e) => setLaunchDuration(Number(e.target.value))}
+                className="input-3d w-full px-3 py-2.5 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-sm text-navy-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                placeholder="0 for untimed"
+              />
+              <span className="text-[10px] text-navy-400 block">0 = unlimited time</span>
             </div>
 
-            <form onSubmit={handleLaunchSubmit} className="space-y-5">
-              {/* Quiz Selection */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-300">
-                  Select Assessment
-                </label>
-                <select
-                  value={launchQuizId}
-                  onChange={(e) => setLaunchQuizId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-sm font-semibold text-navy-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-                >
-                  {quizzes.map((q) => (
-                    <option key={q.id} value={q.id}>
-                      {q.title} ({q.question_count ?? q.questions?.length ?? 0} Qs • {q.difficulty})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Assessment Mode */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-300">
-                  Assessment Flow Mode
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div
-                    onClick={() => setLaunchMode('student_paced')}
-                    className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
-                      launchMode === 'student_paced'
-                        ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/40 ring-1 ring-brand-500'
-                        : 'border-navy-200 dark:border-navy-800 hover:border-navy-300'
-                    }`}
-                  >
-                    <div className="font-bold text-xs text-navy-900 dark:text-white">
-                      Student-Paced
-                    </div>
-                    <p className="text-[11px] text-navy-500 mt-1">
-                      Students advance at their own pace. Full navigation allowed.
-                    </p>
-                  </div>
-
-                  <div
-                    onClick={() => setLaunchMode('teacher_paced')}
-                    className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
-                      launchMode === 'teacher_paced'
-                        ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/40 ring-1 ring-brand-500'
-                        : 'border-navy-200 dark:border-navy-800 hover:border-navy-300'
-                    }`}
-                  >
-                    <div className="font-bold text-xs text-navy-900 dark:text-white">
-                      Teacher-Paced
-                    </div>
-                    <p className="text-[11px] text-navy-500 mt-1">
-                      Instructor controls question transitions for all connected students.
-                    </p>
-                  </div>
-
-                  <div
-                    onClick={() => setLaunchMode('practice')}
-                    className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
-                      launchMode === 'practice'
-                        ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/40 ring-1 ring-brand-500'
-                        : 'border-navy-200 dark:border-navy-800 hover:border-navy-300'
-                    }`}
-                  >
-                    <div className="font-bold text-xs text-navy-900 dark:text-white">Practice</div>
-                    <p className="text-[11px] text-navy-500 mt-1">
-                      Instant feedback and answers visible after each question.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Duration and Room PIN */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-300">
-                    Time Limit (Minutes)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="180"
-                    value={launchDuration}
-                    onChange={(e) => setLaunchDuration(Number(e.target.value))}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-sm text-navy-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-                    placeholder="0 for untimed"
-                  />
-                  <span className="text-[10px] text-navy-400">Set 0 for unlimited time</span>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-300">
-                    Create Room Code
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      required
-                      minLength={4}
-                      maxLength={10}
-                      pattern="[A-Za-z0-9-]{4,10}"
-                      value={launchRoomCode}
-                      onChange={(e) => setLaunchRoomCode(e.target.value.toUpperCase())}
-                      placeholder="E.G. BIO-101"
-                      className="w-full px-3.5 py-2.5 font-mono font-bold tracking-wider uppercase rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-sm text-brand-600 dark:text-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
-                    />
-                  </div>
-                  <span className="text-[10px] text-navy-400">Use 4–10 letters, numbers, or hyphens. Codes must be unique across the platform.</span>
-                </div>
-              </div>
-
-              {/* Waiting Room Gate Toggle */}
-              <div className="p-3.5 rounded-xl bg-navy-50 dark:bg-navy-950 border border-navy-200 dark:border-navy-800 flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  id="waitingRoomCheck"
-                  checked={launchWaitingRoom}
-                  onChange={(e) => setLaunchWaitingRoom(e.target.checked)}
-                  className="mt-1 h-4 w-4 rounded border-navy-300 text-brand-600 focus:ring-brand-500"
-                />
-                <label htmlFor="waitingRoomCheck" className="text-xs space-y-0.5 cursor-pointer">
-                  <span className="font-bold text-navy-900 dark:text-white block">
-                    Require Waiting Room Gate
-                  </span>
-                  <span className="text-navy-500 block">
-                    Students will wait in a lobby until you explicitly admit them into the assessment.
-                  </span>
-                </label>
-              </div>
-
-              {/* Modal Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="md"
-                  onClick={() => setShowLaunchModal(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="md"
-                  isLoading={launchLoading}
-                  leftIcon={<Zap className="h-4 w-4" />}
-                >
-                  Launch Room Now
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Create Class Modal */}
-      {showCreateClassModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/70 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white dark:bg-navy-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-navy-200 dark:border-navy-800 space-y-5">
-            <div className="flex items-center justify-between border-b border-navy-100 dark:border-navy-800 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="h-9 w-9 rounded-xl bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center">
-                  <Users className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-navy-950 dark:text-white">
-                    Create New Class
-                  </h3>
-                  <p className="text-xs text-navy-500">
-                    Add a classroom roster group for your students
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowCreateClassModal(false)}
-                className="p-1 rounded-lg hover:bg-navy-100 dark:hover:bg-navy-800 text-navy-400 hover:text-navy-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
+            <div className="space-y-1">
+              <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-300 block">
+                Room Code
+              </label>
+              <input
+                type="text"
+                required
+                minLength={4}
+                maxLength={10}
+                pattern="[A-Za-z0-9-]{4,10}"
+                value={launchRoomCode}
+                onChange={(e) => setLaunchRoomCode(e.target.value.toUpperCase())}
+                placeholder="E.G. BIO-101"
+                className="input-3d w-full px-3 py-2.5 font-mono font-bold tracking-wider uppercase rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-sm text-brand-600 dark:text-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+              <span className="text-[10px] text-navy-400 block">4–10 chars, unique</span>
             </div>
-
-            <form onSubmit={handleCreateClass} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-navy-700 dark:text-navy-300 uppercase mb-1">
-                  Class Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newClassName}
-                  onChange={(e) => setNewClassName(e.target.value)}
-                  placeholder="e.g. Advanced Biology"
-                  className="w-full px-3 py-2 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-navy-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-navy-700 dark:text-navy-300 uppercase mb-1">
-                  Section / Period (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={newClassSection}
-                  onChange={(e) => setNewClassSection(e.target.value)}
-                  placeholder="e.g. Period 2 or Fall 2026"
-                  className="w-full px-3 py-2 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-navy-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-navy-700 dark:text-navy-300 uppercase mb-1">
-                  Description (Optional)
-                </label>
-                <textarea
-                  value={newClassDescription}
-                  onChange={(e) => setNewClassDescription(e.target.value)}
-                  rows={3}
-                  placeholder="e.g. Cellular mechanics, molecular genetics, and biochemical pathways"
-                  className="w-full px-3 py-2 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-navy-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="md"
-                  onClick={() => setShowCreateClassModal(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="md"
-                  isLoading={isCreatingClass}
-                  leftIcon={<PlusCircle className="h-4 w-4" />}
-                >
-                  Create Class
-                </Button>
-              </div>
-            </form>
           </div>
-        </div>
-      )}
+
+          {/* Waiting Room Gate Toggle */}
+          <div className="p-3 rounded-xl bg-navy-50 dark:bg-navy-950 border border-navy-200 dark:border-navy-800 flex items-start gap-3">
+            <input
+              type="checkbox"
+              id="waitingRoomCheck"
+              checked={launchWaitingRoom}
+              onChange={(e) => setLaunchWaitingRoom(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-navy-300 text-brand-600 focus:ring-brand-500 shrink-0"
+            />
+            <label htmlFor="waitingRoomCheck" className="text-xs space-y-0.5 cursor-pointer">
+              <span className="font-bold text-navy-900 dark:text-white block">
+                Require Waiting Room Gate
+              </span>
+              <span className="text-navy-500 block leading-snug">
+                Students wait in a lobby until you explicitly admit them.
+              </span>
+            </label>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Create Class Modal — Native Mobile Bottom-Sheet with Pinned Footer */}
+      <Modal
+        isOpen={showCreateClassModal}
+        onClose={() => setShowCreateClassModal(false)}
+        title="Create New Class"
+        description="Add a classroom roster group for your students"
+        maxWidth="md"
+        footer={
+          <div className="flex w-full sm:w-auto items-center justify-end gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              className="flex-1 sm:flex-initial"
+              onClick={() => setShowCreateClassModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="create-class-form"
+              variant="primary"
+              size="md"
+              className="flex-1 sm:flex-initial"
+              isLoading={isCreatingClass}
+              leftIcon={<PlusCircle className="h-4 w-4" />}
+            >
+              Create Class
+            </Button>
+          </div>
+        }
+      >
+        <form id="create-class-form" onSubmit={handleCreateClass} className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-navy-700 dark:text-navy-300 uppercase mb-1">
+              Class Name *
+            </label>
+            <input
+              type="text"
+              required
+              value={newClassName}
+              onChange={(e) => setNewClassName(e.target.value)}
+              placeholder="e.g. Advanced Biology"
+              className="input-3d w-full px-3 py-2.5 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-navy-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-navy-700 dark:text-navy-300 uppercase mb-1">
+              Section / Period (Optional)
+            </label>
+            <input
+              type="text"
+              value={newClassSection}
+              onChange={(e) => setNewClassSection(e.target.value)}
+              placeholder="e.g. Period 2 or Fall 2026"
+              className="input-3d w-full px-3 py-2.5 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-navy-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-navy-700 dark:text-navy-300 uppercase mb-1">
+              Description (Optional)
+            </label>
+            <textarea
+              value={newClassDescription}
+              onChange={(e) => setNewClassDescription(e.target.value)}
+              rows={3}
+              placeholder="e.g. Cellular mechanics, molecular genetics, and biochemical pathways"
+              className="input-3d w-full px-3 py-2.5 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-navy-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
+        </form>
+      </Modal>
     </TeacherLayout>
   );
 };
