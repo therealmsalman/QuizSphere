@@ -80,7 +80,12 @@ export const Footer: React.FC = () => {
         </div>
 
         <div className="mt-10 pt-8 border-t border-navy-900 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-navy-500">
-          <p>© {new Date().getFullYear()} QuizSphere. Built with React, TypeScript & Supabase.</p>
+          <div className="space-y-1 text-center sm:text-left">
+            <p>© {new Date().getFullYear()} QuizSphere. Built with React, TypeScript &amp; Supabase.</p>
+            <p className="text-navy-400">
+              Created by <span className="font-semibold text-white">Muhammad Salman</span> — BS Cardiology Technology, KMU IHS Swabi
+            </p>
+          </div>
           <div className="flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             <span>Designed for responsive classroom assessments</span>
