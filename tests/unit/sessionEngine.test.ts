@@ -170,4 +170,34 @@ describe('Live Session Engine & Orchestration', () => {
     const reloaded = await sessionService.getSessionById(tpSession.id);
     expect(reloaded?.current_question_index).toBe(2);
   });
+
+  it('increments attempt_number for retakes instead of throwing unique_participant_session_attempt', async () => {
+    // qz-001 has attempt_limit = 2 in test fixtures
+    const firstAttempt = await sessionService.joinLiveSession(activeRoomCode, 'Retake Candidate');
+    expect(firstAttempt.attempt.attempt_number).toBe(1);
+
+    await sessionService.submitAttempt(firstAttempt.attempt.id);
+
+    // Second attempt in the same room should create attempt_number = 2 cleanly
+    const secondAttempt = await sessionService.joinLiveSession(activeRoomCode, 'Retake Candidate');
+    expect(secondAttempt.participant.id).toBe(firstAttempt.participant.id);
+    expect(secondAttempt.attempt.id).not.toBe(firstAttempt.attempt.id);
+    expect(secondAttempt.attempt.attempt_number).toBe(2);
+
+    await sessionService.submitAttempt(secondAttempt.attempt.id);
+
+    // Third join exceeds attempt_limit (2) -> clear user-friendly message instead of raw constraint error
+    await expect(
+      sessionService.joinLiveSession(activeRoomCode, 'Retake Candidate')
+    ).rejects.toThrow(/already completed this assessment/i);
+  });
+
+  it('keeps distinct guests on the same device tab independent when joining after another student submits', async () => {
+    const firstStudent = await sessionService.joinLiveSession(activeRoomCode, 'First Student');
+    await sessionService.submitAttempt(firstStudent.attempt.id);
+
+    const secondStudent = await sessionService.joinLiveSession(activeRoomCode, 'Second Student');
+    expect(secondStudent.participant.id).not.toBe(firstStudent.participant.id);
+    expect(secondStudent.attempt.attempt_number).toBe(1);
+  });
 });

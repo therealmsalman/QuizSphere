@@ -242,9 +242,10 @@ export const sessionService = {
       throw new Error('Please enter your full name to join the assessment.');
     }
 
-    // Keep a browser-tab scoped identity so a refresh reconnects to the same
-    // guest attempt, while two students with the same name receive distinct IDs.
-    const joinTokenKey = `quizsphere-join-token-${code}`;
+    // Keep a browser-tab + student-name scoped identity so a refresh reconnects
+    // to the same guest attempt, while separate students on the same device
+    // receive distinct participant IDs instead of colliding on one participant row.
+    const joinTokenKey = `quizsphere-join-token-${code}:${cleanName.toLowerCase()}`;
     let joinToken = sessionStorage.getItem(joinTokenKey);
     if (!joinToken) {
       joinToken = crypto.randomUUID();
@@ -338,7 +339,7 @@ export const sessionService = {
         id: attemptId,
         session_id: sessionId,
         quiz_id: raw.quiz_id as string,
-        attempt_number: 1,
+        attempt_number: Number(raw.attempt_number) || 1,
         status: 'in_progress',
         started_at: new Date().toISOString(),
       },

@@ -654,7 +654,10 @@ export const mockSupabase: any = {
       }
 
       let participant = dbState.session_participants.find(
-        (p) => p.session_id === session.id && p.student_name === params.p_student_name
+        (p) =>
+          p.session_id === session.id &&
+          ((params.p_join_token && (p as Record<string, unknown>).join_token === params.p_join_token) ||
+            (!params.p_join_token && p.student_name === params.p_student_name))
       );
 
       if (!participant) {
@@ -662,6 +665,7 @@ export const mockSupabase: any = {
           id: `part-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
           session_id: session.id,
           user_id: params.p_user_id || null,
+          join_token: params.p_join_token || null,
           student_name: params.p_student_name,
           status: session.require_waiting_room ? 'waiting' : 'active',
           is_approved: !session.require_waiting_room,
@@ -671,22 +675,41 @@ export const mockSupabase: any = {
         dbState.session_participants.push(participant);
       }
 
-      let attempt = dbState.attempts.find((a) => a.participant_id === participant!.id);
+      const quiz = dbState.quizzes.find((q) => q.id === session.quiz_id);
+      const attemptLimit = Math.max(1, Number(quiz?.attempt_limit) || 1);
+
+      let attempt = dbState.attempts.find(
+        (a) => a.session_id === session.id && a.participant_id === participant!.id && a.status === 'in_progress'
+      );
       if (!attempt) {
+        const participantAttempts = dbState.attempts.filter(
+          (a) => a.session_id === session.id && a.participant_id === participant!.id
+        );
+        if (participantAttempts.length >= attemptLimit) {
+          return {
+            data: null,
+            error: {
+              message: `You have already completed this assessment (maximum ${attemptLimit} ${attemptLimit === 1 ? 'attempt' : 'attempts'} allowed).`,
+            },
+          };
+        }
+        const maxAttemptNumber = participantAttempts.reduce(
+          (max, item) => Math.max(max, Number((item as Record<string, unknown>).attempt_number) || 1),
+          0
+        );
         attempt = {
           id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
           session_id: session.id,
           quiz_id: session.quiz_id,
           student_id: params.p_user_id || participant.id,
           participant_id: participant.id,
+          attempt_number: maxAttemptNumber + 1,
           status: 'in_progress',
           started_at: new Date().toISOString(),
           created_at: new Date().toISOString(),
         };
         dbState.attempts.push(attempt);
       }
-
-      const quiz = dbState.quizzes.find((q) => q.id === session.quiz_id);
       const rawLimit =
         quiz?.time_limit_minutes !== undefined && quiz.time_limit_minutes !== null && quiz.time_limit_minutes > 0
           ? Number(quiz.time_limit_minutes)
@@ -728,6 +751,7 @@ export const mockSupabase: any = {
           student_name: participant.student_name,
           is_approved: Boolean(participant.is_approved || participant.status === 'active'),
           attempt_id: attempt.id,
+          attempt_number: (attempt as Record<string, unknown>).attempt_number || 1,
           expires_at: session.expires_at,
           quiz_title: quiz?.title || 'Assessment',
           quiz_description: quiz?.description || null,

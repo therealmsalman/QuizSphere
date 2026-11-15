@@ -2,7 +2,12 @@
 
 *Last Updated: 2026-11-15*
 
-## Latest Change — Question & Option Shuffling Removed
+## Latest Fix — `unique_participant_session_attempt` & Attempt Re-entry Resolution
+- Added migration [`20261115000022_fix_attempt_number_and_join_reentry.sql`](../supabase/migrations/20261115000022_fix_attempt_number_and_join_reentry.sql) updating `public.join_live_session` to lock the participant row during join, compute `attempt_number = max(attempt_number) + 1` whenever retakes are allowed by `quizzes.attempt_limit`, guard concurrent double-taps with `ON CONFLICT ON CONSTRAINT unique_participant_session_attempt DO NOTHING`, and raise a readable attempt-limit message instead of a raw constraint error when max attempts are reached.
+- Updated [`sessionService.ts`](../src/services/sessionService.ts) to scope guest `sessionStorage` join tokens by room code and student name and read returned `attempt_number`, and added a double-submit guard in [`StudentJoinPage.tsx`](../src/pages/student/StudentJoinPage.tsx).
+- **Important Deployment Note:** Apply migration `20261115000022_fix_attempt_number_and_join_reentry.sql` in the Supabase SQL Editor (alongside `20261114000021_fix_exam_timer_and_auto_submit.sql` if not yet applied) so live database joins use the updated RPC.
+
+## Previous Change — Question & Option Shuffling Removed
 - Removed the **Randomize Question Order** and **Randomize Choice Options** delivery toggles from [`QuizEditorPage.tsx`](../src/pages/teacher/QuizEditorPage.tsx) and removed all runtime `deterministicShuffle` ordering from [`sessionService.ts`](../src/services/sessionService.ts) and [`TeacherDashboardPage.tsx`](../src/pages/teacher/TeacherDashboardPage.tsx).
 - Updated [`quizSchema.ts`](../src/lib/quizSchema.ts) and [`20261114000021_fix_exam_timer_and_auto_submit.sql`](../supabase/migrations/20261114000021_fix_exam_timer_and_auto_submit.sql) so imported, saved, and live-joined assessments always keep `shuffle_questions` and `shuffle_options` disabled (`false`) and preserve exact authored question/option sequence (`order_index`) to eliminate ordering-related result mismatches.
 

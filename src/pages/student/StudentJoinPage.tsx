@@ -62,6 +62,7 @@ export const StudentJoinPage: React.FC = () => {
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     setErrorMessage('');
 
     const formattedCode = roomCode.trim().toUpperCase();
