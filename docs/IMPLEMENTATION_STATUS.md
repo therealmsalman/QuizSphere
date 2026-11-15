@@ -2,7 +2,15 @@
 
 *Last Updated: 2026-11-15*
 
-## Latest Fix — Functional Teacher Dashboard Countdown Timer & Auto-Completion on Time-Up
+## Latest Fix — Mobile Back-Navigation Lockdown Hardening & Fullscreen PWA Mode
+- Hardened mobile browser, installed PWA, and Android WebView APK back-navigation lockdown in [`examLockdown.ts`](../src/lib/examLockdown.ts) and [`ExaminationPage.tsx`](../src/pages/student/ExaminationPage.tsx):
+  - Added user-activation-aware `armExamBackNavigationGuard` triggered on **Acknowledge & Enter Paper**, **Re-enter Locked Exam Mode**, **Re-Lock**, and active exam `pointerdown` / `keydown` gestures so Chromium/Android Chrome's History Manipulation Intervention cannot skip past the history trap when tapping Android's Back (`◁`) button.
+  - Replaced the permissive `"Leave this exam?"` escape modal in [`ExaminationPage.tsx`](../src/pages/student/ExaminationPage.tsx) with unified capture-phase `popstate` + Capacitor/Cordova/WebView `'backbutton'` interception inside `attachExamLockdownGuards`, routing hardware/gesture back attempts straight to the Lockdown Shield (`LOCKDOWN WARNING X OF 3`) and auto-submitting at 3 interruptions.
+  - Added Keyboard Lock (`navigator.keyboard.lock(['Escape'])`) where supported and `AndroidExamBridge.lockBackButton(boolean)` native APK bridge hook alongside `startLockTask`/`stopLockTask`.
+- Updated [`manifest.webmanifest`](../public/manifest.webmanifest) to `"display": "fullscreen"` with `"display_override": ["fullscreen", "standalone"]` so installed Android WebAPKs hide system navigation bars during active exams.
+- **Android OS Security Boundary:** Standard web browsers and installed PWAs operate inside the Android OS sandbox and cannot disable system-level Android **Home (`○`)**, **Recents (`□`)**, or **Power** buttons or fully block OS overlays without either Android **App Pinning / Screen Pinning** or a native Android WebView APK host invoking `Activity.startLockTask()` via `window.AndroidExamBridge`.
+
+## Previous Fix — Functional Teacher Dashboard Countdown Timer & Auto-Completion on Time-Up
 - Added wall-clock live countdown display (`TIME REMAINING` / `TIME PAUSED` / `Untimed`, supporting `MM:SS` and `HH:MM:SS`) in [`TeacherDashboardPage.tsx`](../src/pages/teacher/TeacherDashboardPage.tsx) (`data-testid="teacher-session-timer"`), synced on visibility/focus resume and synced cleanly when switching quizzes inside the Launch Assessment modal.
 - Added automatic room expiration completion in [`TeacherDashboardPage.tsx`](../src/pages/teacher/TeacherDashboardPage.tsx) (`handleAutoEndExpiredSession`) so expired live rooms end automatically at `00:00`, switch back cleanly with a clear completion status notice, and update dashboard attempt metrics.
 - Added [`20261115000023_session_auto_complete_on_expiry.sql`](../supabase/migrations/20261115000023_session_auto_complete_on_expiry.sql) providing `public.complete_live_session(p_session_id)` to finalize & grade any remaining open (`in_progress` / `timed_out`) attempts and release `post_exam` results atomically when the session ends, and updated [`sessionService.ts`](../src/services/sessionService.ts) to call it (with safe fallback) plus preserve remaining session duration across Pause/Resume via `settings.paused_remaining_ms`.

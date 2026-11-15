@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useLocation, Link, useNavigate } from 'react-router-dom';
+import { useLocation, Link } from 'react-router-dom';
 import {
   Clock,
   Flag,
@@ -29,6 +29,7 @@ import { Modal } from '../../components/common/Modal';
 import { Question, LiveSession, Participant, Attempt, Result, ReleasedAttemptReview } from '../../types';
 import { sessionService, JoinSessionResponse, StudentAnswerPayload } from '../../services/sessionService';
 import {
+  armExamBackNavigationGuard,
   attachExamLockdownGuards,
   isFullscreenActive,
   LockdownReason,
@@ -40,7 +41,6 @@ type AutoSubmitReason = 'time_expired' | 'session_ended' | 'lockdown_violations'
 
 export const ExaminationPage: React.FC = () => {
   const location = useLocation();
-  const navigate = useNavigate();
 
   // Location state from StudentJoinPage joinLiveSession
   const joinState = location.state as JoinSessionResponse | undefined;
@@ -121,7 +121,6 @@ export const ExaminationPage: React.FC = () => {
 
   const [autosaveIndicator, setAutosaveIndicator] = useState<'saved' | 'saving' | 'error'>('saved');
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
-  const [isLeaveExamModalOpen, setIsLeaveExamModalOpen] = useState(false);
   const [isQuestionDrawerOpen, setIsQuestionDrawerOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionResult, setSubmissionResult] = useState<Result | null>(null);
@@ -167,33 +166,8 @@ export const ExaminationPage: React.FC = () => {
   const isAutoSubmittingRef = useRef<boolean>(false);
   const hasSubmittedRef = useRef<boolean>(false);
 
-  // Android browser/hardware back emits popstate. Keep a guard entry on the
-  // history stack so a back press opens our in-app confirmation instead of
-  // immediately leaving the exam. Native confirm dialogs are unreliable in
-  // some Android browsers and installed PWAs.
-  useEffect(() => {
-    if (!hasStartedExam || attempt.status !== 'in_progress' || submissionResult) return;
-
-    const examUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    const addGuardEntry = () => window.history.pushState({ quizsphereExamGuard: true }, '', examUrl);
-    addGuardEntry();
-
-    const guardExamBackNavigation = (event: PopStateEvent) => {
-      // React Router also listens for popstate; stop it from committing the
-      // browser's back navigation before the student confirms leaving.
-      event.stopImmediatePropagation();
-      addGuardEntry();
-      setIsLeaveExamModalOpen(true);
-    };
-
-    window.addEventListener('popstate', guardExamBackNavigation, true);
-    return () => window.removeEventListener('popstate', guardExamBackNavigation, true);
-  }, [attempt.status, hasStartedExam, submissionResult]);
-
-  const leaveExam = () => {
-    setIsLeaveExamModalOpen(false);
-    navigate('/join', { replace: true });
-  };
+  // Active exam back-button navigation interception (Chrome History Manipulation guard +
+  // native APK backbutton handler) is unified inside attachExamLockdownGuards below.
 
   async function persistQueuedAnswer(questionId: string): Promise<void> {
     const activeWrite = activeAnswerWritesRef.current.get(questionId);
@@ -431,7 +405,6 @@ export const ExaminationPage: React.FC = () => {
 
     return attachExamLockdownGuards({
       targetElement: examContainerRef.current,
-      skipHistoryTrap: true,
       startupGraceMs: 900,
       onFullscreenChange: setIsLockdownFullscreen,
       onWakeLockChange: setIsWakeLockActive,
@@ -579,7 +552,8 @@ export const ExaminationPage: React.FC = () => {
     if (!acknowledgmentChecked || isStartingExam) return;
     setIsStartingExam(true);
     setStartExamError(null);
-    // Request immersive fullscreen immediately on the student's tap (required by mobile browsers)
+    // Arm Chrome's user-activated history guard and request fullscreen synchronously inside the tap gesture
+    armExamBackNavigationGuard(undefined, { fromUserGesture: true });
     void requestExamFullscreen(examContainerRef.current);
     try {
       const startInfo = await sessionService.startStudentAssessment(attempt.id, participant.id, {
@@ -1014,7 +988,10 @@ export const ExaminationPage: React.FC = () => {
             {/* Lockdown Pill / Quick Re-lock Button */}
             <button
               type="button"
-              onClick={() => void requestExamFullscreen(examContainerRef.current)}
+              onClick={() => {
+                armExamBackNavigationGuard(undefined, { fromUserGesture: true });
+                void requestExamFullscreen(examContainerRef.current);
+              }}
               title={isLockdownFullscreen ? 'Locked Fullscreen Mode Active' : 'Tap to re-enter Locked Fullscreen Mode'}
               aria-label={isLockdownFullscreen ? 'Locked Fullscreen Mode Active' : 'Re-enter Locked Fullscreen Mode'}
               className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 min-h-11 rounded-xl text-xs font-semibold border transition-colors ${
@@ -1186,6 +1163,7 @@ export const ExaminationPage: React.FC = () => {
               className="w-full"
               leftIcon={<Maximize2 className="h-4 w-4" />}
               onClick={() => {
+                armExamBackNavigationGuard(undefined, { fromUserGesture: true });
                 void requestExamFullscreen(examContainerRef.current);
                 setLockdownShieldReason(null);
               }}
@@ -1624,30 +1602,6 @@ export const ExaminationPage: React.FC = () => {
               <span>You have {unansweredCount} unanswered questions. Unanswered questions receive 0 marks.</span>
             </div>
           )}
-        </div>
-      </Modal>
-
-      <Modal
-        isOpen={isLeaveExamModalOpen}
-        onClose={() => setIsLeaveExamModalOpen(false)}
-        title="Leave this exam?"
-        description="Your saved answers will remain recorded."
-        maxWidth="sm"
-        footer={
-          <div className="flex w-full sm:w-auto flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="ghost" size="sm" onClick={() => setIsLeaveExamModalOpen(false)}>
-              Stay in exam
-            </Button>
-            <Button variant="primary" size="sm" onClick={leaveExam}>
-              Leave exam
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <p className="text-sm text-navy-600 dark:text-navy-300">
-            You are in the middle of an assessment. Do you want to leave the exam now?
-          </p>
         </div>
       </Modal>
     </div>

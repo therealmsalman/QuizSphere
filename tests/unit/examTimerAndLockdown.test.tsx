@@ -465,4 +465,66 @@ describe('Landing Page Cleanup & Exam Timer / Lockdown Suite', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('vertical-question-drawer')).not.toBeInTheDocument();
   });
+
+  it('traps Android/browser popstate and native backbutton during active exam without a leave modal and auto-submits on 3rd attempt', async () => {
+    window.history.replaceState(null, '', '/');
+    const lockBackButton = vi.fn();
+    window.AndroidExamBridge = {
+      startLockTask: vi.fn(),
+      stopLockTask: vi.fn(),
+      lockBackButton,
+    };
+
+    vi.spyOn(sessionService, 'startStudentAssessment').mockResolvedValue({
+      remainingSeconds: 300,
+      hasTimeLimit: true,
+      timeLimitMinutes: 5,
+    });
+    const submitSpy = vi
+      .spyOn(sessionService, 'submitAttempt')
+      .mockResolvedValue(makeSubmittedResult());
+    vi.spyOn(sessionService, 'getSessionById').mockResolvedValue(makeJoinState().session);
+
+    renderExamWithState(makeJoinState({ hasStarted: false, remainingSeconds: 300 }));
+
+    fireEvent.click(screen.getByRole('checkbox'));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /acknowledge & enter paper/i }));
+    });
+
+    // User tap must push an activated history guard without losing route context
+    expect(window.history.state?.quizsphereExamGuard).toBe(true);
+    expect(window.history.state?.quizsphereGuardActivated).toBe(true);
+    expect(lockBackButton).toHaveBeenCalledWith(true);
+
+    // 1st interruption: browser / Android Back popstate -> Lockdown Shield, NO Leave exam modal
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    });
+    expect(screen.queryByText(/Leave this exam\?/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/LOCKDOWN WARNING 1 OF 3/i)).toBeInTheDocument();
+    expect(screen.getByText(/Hardware\/browser back navigation was blocked/i)).toBeInTheDocument();
+
+    // Tapping Re-enter keeps student on exam & re-arms activated history guard
+    fireEvent.click(screen.getByRole('button', { name: /re-enter locked exam mode/i }));
+    expect(screen.queryByText(/LOCKDOWN WARNING 1 OF 3/i)).not.toBeInTheDocument();
+
+    // 2nd interruption: native Cordova / Capacitor / Android WebView backbutton event
+    const nativeBackTwo = new Event('backbutton', { bubbles: true, cancelable: true });
+    act(() => {
+      document.dispatchEvent(nativeBackTwo);
+    });
+    expect(nativeBackTwo.defaultPrevented).toBe(true);
+    expect(screen.getByText(/LOCKDOWN WARNING 2 OF 3/i)).toBeInTheDocument();
+
+    // 3rd back attempt triggers automatic submission & releases Android back lock
+    const nativeBackThree = new Event('backbutton', { bubbles: true, cancelable: true });
+    await act(async () => {
+      document.dispatchEvent(nativeBackThree);
+    });
+    expect(nativeBackThree.defaultPrevented).toBe(true);
+    expect(submitSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Lockdown Limit Reached — Assessment Automatically Submitted/i)).toBeInTheDocument();
+    expect(lockBackButton).toHaveBeenCalledWith(false);
+  });
 });

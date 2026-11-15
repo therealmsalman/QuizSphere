@@ -16,12 +16,20 @@ export interface AndroidExamBridge {
   startLockTask?: () => void;
   stopLockTask?: () => void;
   isLockTaskActive?: () => boolean;
+  lockBackButton?: (locked: boolean) => void;
 }
 
 declare global {
   interface Window {
     AndroidExamBridge?: AndroidExamBridge;
   }
+}
+
+interface NavigatorWithKeyboardLock {
+  keyboard?: {
+    lock?: (keyCodes?: string[]) => Promise<void>;
+    unlock?: () => void;
+  };
 }
 
 interface WakeLockSentinelLike {
@@ -78,12 +86,18 @@ export async function requestExamFullscreen(target?: HTMLElement | null): Promis
   try {
     if (el.requestFullscreen) {
       await el.requestFullscreen({ navigationUI: 'hide' });
-      return true;
-    }
-    if (el.webkitRequestFullscreen) {
+    } else if (el.webkitRequestFullscreen) {
       await Promise.resolve(el.webkitRequestFullscreen());
-      return true;
+    } else {
+      return false;
     }
+    try {
+      const nav = navigator as unknown as NavigatorWithKeyboardLock;
+      await nav.keyboard?.lock?.(['Escape']);
+    } catch {
+      // Keyboard Lock API is unsupported on mobile browsers and some non-Chromium desktops.
+    }
+    return true;
   } catch {
     // Fullscreen can require a fresh user gesture or be declined by older mobile WebViews.
   }
@@ -93,6 +107,12 @@ export async function requestExamFullscreen(target?: HTMLElement | null): Promis
 export async function exitExamFullscreen(): Promise<void> {
   if (typeof document === 'undefined') return;
   const doc = document as unknown as DocumentWithWebkitFullscreen;
+  try {
+    const nav = typeof navigator !== 'undefined' ? (navigator as unknown as NavigatorWithKeyboardLock) : null;
+    nav?.keyboard?.unlock?.();
+  } catch {
+    // Ignore unsupported keyboard unlock calls.
+  }
   try {
     if (doc.fullscreenElement && doc.exitFullscreen) {
       await doc.exitFullscreen();
@@ -117,23 +137,82 @@ export async function acquireScreenWakeLock(): Promise<WakeLockSentinelLike | nu
 
 export function engageNativeLockTask(): boolean {
   if (typeof window === 'undefined') return false;
+  let engaged = false;
   try {
+    window.AndroidExamBridge?.lockBackButton?.(true);
+    if (window.AndroidExamBridge?.lockBackButton) {
+      engaged = true;
+    }
     if (window.AndroidExamBridge?.startLockTask) {
       window.AndroidExamBridge.startLockTask();
-      return true;
+      engaged = true;
     }
   } catch {
     // Ignore if bridge method throws in browser sandbox.
   }
-  return false;
+  return engaged;
 }
 
 export function releaseNativeLockTask(): void {
   if (typeof window === 'undefined') return;
   try {
+    window.AndroidExamBridge?.lockBackButton?.(false);
     window.AndroidExamBridge?.stopLockTask?.();
   } catch {
     // Ignore cleanup errors.
+  }
+}
+
+export interface ArmBackGuardOptions {
+  fromUserGesture?: boolean;
+}
+
+/**
+ * Pushes a tagged history guard entry while preserving existing React Router state.
+ * Tracks whether the guard entry was pushed during real user activation so Chrome's
+ * History Manipulation Intervention cannot skip past it on mobile Back presses.
+ */
+export function armExamBackNavigationGuard(
+  url?: string,
+  options: ArmBackGuardOptions = {}
+): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const currentState =
+      window.history.state && typeof window.history.state === 'object'
+        ? (window.history.state as Record<string, unknown>)
+        : {};
+    const navWithActivation =
+      typeof navigator !== 'undefined'
+        ? (navigator as Navigator & { userActivation?: { isActive?: boolean } })
+        : null;
+    const supportsUserActivation = typeof navWithActivation?.userActivation?.isActive === 'boolean';
+    const isActivated = supportsUserActivation
+      ? Boolean(navWithActivation?.userActivation?.isActive)
+      : Boolean(options.fromUserGesture);
+
+    const hasGuard = currentState.quizsphereExamGuard === true;
+    const hasActivatedGuard = currentState.quizsphereGuardActivated === true;
+
+    // Already protected by a genuinely user-activated guard entry — do not bloat history.
+    if (hasGuard && (hasActivatedGuard || !isActivated)) {
+      return true;
+    }
+
+    const targetUrl =
+      url ?? `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    window.history.pushState(
+      {
+        ...currentState,
+        quizsphereExamGuard: true,
+        quizsphereGuardActivated: isActivated,
+      },
+      '',
+      targetUrl
+    );
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -178,11 +257,7 @@ export function attachExamLockdownGuards(options: LockdownAttachOptions): () => 
   engageNativeLockTask();
 
   if (!options.skipHistoryTrap) {
-    try {
-      window.history.pushState({ examLock: true }, '', window.location.href);
-    } catch {
-      // Ignore history API restrictions
-    }
+    armExamBackNavigationGuard();
   }
 
   const handleFullscreenChange = () => {
@@ -213,14 +288,27 @@ export function attachExamLockdownGuards(options: LockdownAttachOptions): () => 
     }
   };
 
-  const handlePopState = () => {
+  const handlePopState = (event: PopStateEvent) => {
     if (disposed || options.skipHistoryTrap) return;
-    try {
-      window.history.pushState({ examLock: true }, '', window.location.href);
-    } catch {
-      // Ignore history API restrictions
-    }
+    event.stopImmediatePropagation?.();
+    ignoreBlurUntil = Date.now() + 450;
+    armExamBackNavigationGuard();
     options.onInterruption('back_button');
+  };
+
+  const handleNativeBackButton = (event: Event) => {
+    if (disposed) return;
+    event.preventDefault();
+    event.stopImmediatePropagation?.();
+    ignoreBlurUntil = Date.now() + 450;
+    options.onInterruption('back_button');
+  };
+
+  const handleUserGestureReArm = () => {
+    if (disposed || options.skipHistoryTrap) return;
+    // Re-arming inside a real pointer/key gesture satisfies Chromium's user-activation
+    // check for history.pushState so subsequent Android Back presses stay trapped.
+    armExamBackNavigationGuard(undefined, { fromUserGesture: true });
   };
 
   const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -230,15 +318,13 @@ export function attachExamLockdownGuards(options: LockdownAttachOptions): () => 
 
   const preventClipboardOrContext = (event: Event) => {
     const target = event.target as HTMLElement | null;
-    // Allow normal copy/paste inside explicit text inputs/textareas only if pasting isn't restricted?
-    // Keep right-click / long-press context menu and drag blocked everywhere; block copy/cut everywhere
-    // to protect assessment content.
+    // Keep right-click / long-press context menu and drag blocked everywhere; block copy/cut/paste
+    // across the assessment to protect question integrity.
     if (
       event.type === 'paste' &&
       target &&
       (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
     ) {
-      // Block paste on exam inputs too so external answers cannot be pasted silently.
       event.preventDefault();
       return;
     }
@@ -247,6 +333,9 @@ export function attachExamLockdownGuards(options: LockdownAttachOptions): () => 
 
   const handleKeyDown = (event: KeyboardEvent) => {
     if (disposed) return;
+    if (!options.skipHistoryTrap) {
+      armExamBackNavigationGuard(undefined, { fromUserGesture: true });
+    }
     const key = event.key.toLowerCase();
     const ctrlOrMeta = event.ctrlKey || event.metaKey;
 
@@ -269,8 +358,10 @@ export function attachExamLockdownGuards(options: LockdownAttachOptions): () => 
   document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
   document.addEventListener('visibilitychange', handleVisibilityChange);
   window.addEventListener('blur', handleWindowBlur);
+  document.addEventListener('backbutton', handleNativeBackButton, true);
   if (!options.skipHistoryTrap) {
-    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('popstate', handlePopState, true);
+    window.addEventListener('pointerdown', handleUserGestureReArm, true);
   }
   window.addEventListener('beforeunload', handleBeforeUnload);
   document.addEventListener('contextmenu', preventClipboardOrContext, { passive: false });
@@ -289,8 +380,10 @@ export function attachExamLockdownGuards(options: LockdownAttachOptions): () => 
     document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     window.removeEventListener('blur', handleWindowBlur);
+    document.removeEventListener('backbutton', handleNativeBackButton, true);
     if (!options.skipHistoryTrap) {
-      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('popstate', handlePopState, true);
+      window.removeEventListener('pointerdown', handleUserGestureReArm, true);
     }
     window.removeEventListener('beforeunload', handleBeforeUnload);
     document.removeEventListener('contextmenu', preventClipboardOrContext);
