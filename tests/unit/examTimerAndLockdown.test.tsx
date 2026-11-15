@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { LandingPage } from '../../src/pages/landing/LandingPage';
 import { ExaminationPage } from '../../src/pages/student/ExaminationPage';
+import { validateQuizImport } from '../../src/lib/quizSchema';
 import { JoinSessionResponse, sessionService } from '../../src/services/sessionService';
 import { Result } from '../../src/types';
 
@@ -272,5 +273,42 @@ describe('Landing Page Cleanup & Exam Timer / Lockdown Suite', () => {
     expect(document.body.classList.contains('exam-lockdown-active')).toBe(false);
 
     Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+  });
+
+  it('keeps shuffle_questions and shuffle_options disabled even for legacy JSON imports', () => {
+    const legacyShuffledJson = JSON.stringify({
+      title: 'Ordered Assessment',
+      settings: {
+        shuffle_questions: true,
+        shuffle_options: true,
+        allow_partial_credit: true,
+        enable_negative_marking: false,
+      },
+      questions: [
+        {
+          prompt: 'Q1 prompt',
+          type: 'single_choice',
+          options: [
+            { option_text: 'Alpha', is_correct: true },
+            { option_text: 'Beta', is_correct: false },
+          ],
+        },
+        {
+          prompt: 'Q2 prompt',
+          type: 'single_choice',
+          options: [
+            { option_text: 'Gamma', is_correct: false },
+            { option_text: 'Delta', is_correct: true },
+          ],
+        },
+      ],
+    });
+
+    const parsed = validateQuizImport(legacyShuffledJson);
+    expect(parsed.valid).toBe(true);
+    expect(parsed.data?.settings?.shuffle_questions).toBe(false);
+    expect(parsed.data?.settings?.shuffle_options).toBe(false);
+    expect(parsed.data?.questions?.map((q) => q.prompt)).toEqual(['Q1 prompt', 'Q2 prompt']);
+    expect(parsed.data?.questions?.[0]?.options?.map((o) => o.option_text)).toEqual(['Alpha', 'Beta']);
   });
 });

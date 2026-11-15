@@ -1,8 +1,12 @@
 # QuizSphere — Implementation Status
 
-*Last Updated: 2026-11-14*
+*Last Updated: 2026-11-15*
 
-## Latest Fix — Authoritative Exam Timer, Auto-Submit Warning & Mobile Exam Lockdown
+## Latest Change — Question & Option Shuffling Removed
+- Removed the **Randomize Question Order** and **Randomize Choice Options** delivery toggles from [`QuizEditorPage.tsx`](../src/pages/teacher/QuizEditorPage.tsx) and removed all runtime `deterministicShuffle` ordering from [`sessionService.ts`](../src/services/sessionService.ts) and [`TeacherDashboardPage.tsx`](../src/pages/teacher/TeacherDashboardPage.tsx).
+- Updated [`quizSchema.ts`](../src/lib/quizSchema.ts) and [`20261114000021_fix_exam_timer_and_auto_submit.sql`](../supabase/migrations/20261114000021_fix_exam_timer_and_auto_submit.sql) so imported, saved, and live-joined assessments always keep `shuffle_questions` and `shuffle_options` disabled (`false`) and preserve exact authored question/option sequence (`order_index`) to eliminate ordering-related result mismatches.
+
+## Previous Fix — Authoritative Exam Timer, Auto-Submit Warning & Mobile Exam Lockdown
 - Added migration [`20261114000021_fix_exam_timer_and_auto_submit.sql`](../supabase/migrations/20261114000021_fix_exam_timer_and_auto_submit.sql) to fix zero-minute/untimed `join_live_session` and `start_student_assessment` countdowns (`time_limit_minutes <= 0` no longer collapses to immediate `0`s expiration; `has_time_limit` distinguishes timed from untimed papers) and updated `submit_attempt` to grade `'timed_out'` attempts alongside `'in_progress'` attempts instead of throwing when autosave and deadline races coincide.
 - Updated [`sessionService.ts`](../src/services/sessionService.ts) so starting a waiting session (`waiting -> active`) resets session expiry to preserve full waiting-room duration for students, and so preflight/start timing falls back cleanly to room expiry when needed.
 - Overhauled [`ExaminationPage.tsx`](../src/pages/student/ExaminationPage.tsx) to track wall-clock deadlines (`visibilitychange` / `focus` / `pageshow` resync across mobile sleep and tab throttling), display a final-60-second countdown warning, automatically submit with a persistent auto-submission notice (time expired, session ended, or lockdown interruption limit exceeded) without failing silently, and poll room termination across all modes.
