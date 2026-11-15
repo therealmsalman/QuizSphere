@@ -1055,6 +1055,47 @@ export const mockSupabase: any = {
       return { data: null, error: { message: 'Answer not found' } };
     }
 
+    if (funcName === 'complete_live_session') {
+      const session = dbState.live_sessions.find((s) => s.id === params.p_session_id);
+      if (!session) {
+        return { data: null, error: { message: 'Live session not found.' } };
+      }
+
+      session.status = 'completed';
+      session.ended_at = session.ended_at || new Date().toISOString();
+      if (session.settings && typeof session.settings === 'object') {
+        delete session.settings.paused_remaining_ms;
+        delete session.settings.paused_at;
+      }
+
+      const openAttempts = dbState.attempts.filter(
+        (a) => a.session_id === session.id && (a.status === 'in_progress' || a.status === 'timed_out')
+      );
+      let finalizedAttempts = 0;
+      for (const att of openAttempts) {
+        await mockSupabase.rpc('submit_attempt', { p_attempt_id: att.id });
+        finalizedAttempts++;
+      }
+
+      const quiz = dbState.quizzes.find((q) => q.id === session.quiz_id);
+      if (quiz?.feedback_release === 'post_exam') {
+        await mockSupabase.rpc('release_session_results', {
+          p_session_id: session.id,
+          p_is_released: true,
+        });
+      }
+
+      return {
+        data: {
+          session_id: session.id,
+          status: session.status,
+          ended_at: session.ended_at,
+          finalized_attempts: finalizedAttempts,
+        },
+        error: null,
+      };
+    }
+
     if (funcName === 'release_session_results') {
       const shouldRelease = params.p_is_released !== undefined
         ? Boolean(params.p_is_released)

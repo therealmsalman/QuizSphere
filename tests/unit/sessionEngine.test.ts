@@ -200,4 +200,29 @@ describe('Live Session Engine & Orchestration', () => {
     expect(secondStudent.participant.id).not.toBe(firstStudent.participant.id);
     expect(secondStudent.attempt.attempt_number).toBe(1);
   });
+
+  it('preserves remaining duration across pause/resume and finalizes open attempts on completion', async () => {
+    const joined = await sessionService.joinLiveSession(activeRoomCode, 'Open Exam Student');
+    const q1 = joined.questions[0]!;
+    await sessionService.autosaveAnswer(joined.attempt.id, q1.id, {
+      selected_option_ids: [q1.options?.[0]?.id || 'opt-fallback'],
+    });
+
+    const paused = await sessionService.updateSessionStatus(activeSessionId, 'paused');
+    expect(paused.status).toBe('paused');
+    expect(paused.paused_remaining_ms).toBeGreaterThan(0);
+
+    const resumed = await sessionService.updateSessionStatus(activeSessionId, 'active');
+    expect(resumed.status).toBe('active');
+    expect(resumed.paused_remaining_ms).toBeUndefined();
+    expect(resumed.expires_at).toBeDefined();
+
+    const completed = await sessionService.updateSessionStatus(activeSessionId, 'completed');
+    expect(completed.status).toBe('completed');
+    expect(completed.ended_at).toBeDefined();
+
+    const finalizedResult = await sessionService.getResultByAttemptId(joined.attempt.id);
+    expect(finalizedResult).not.toBeNull();
+    expect(finalizedResult?.attempt_id).toBe(joined.attempt.id);
+  });
 });

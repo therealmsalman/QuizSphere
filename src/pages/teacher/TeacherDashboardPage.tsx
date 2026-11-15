@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FileQuestion,
@@ -39,6 +39,19 @@ import { useAuth } from '../../context/AuthContext';
 import { Quiz, LiveSession, Participant, SessionMode, SessionStatus, ClassGroup } from '../../types';
 import { supabase } from '../../lib/supabase';
 
+function formatSessionCountdown(totalSeconds: number): string {
+  const clamped = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(clamped / 3600);
+  const minutes = Math.floor((clamped % 3600) / 60);
+  const seconds = clamped % 60;
+  if (hours > 0) {
+    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds
+      .toString()
+      .padStart(2, '0')}`;
+  }
+  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+}
+
 export const TeacherDashboardPage: React.FC = () => {
   const { profile } = useAuth();
   const teacherId = profile?.id || '';
@@ -62,6 +75,9 @@ export const TeacherDashboardPage: React.FC = () => {
   const [activeSession, setActiveSession] = useState<LiveSession | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [showParticipantsList, setShowParticipantsList] = useState(false);
+  const [sessionTimeLeftSeconds, setSessionTimeLeftSeconds] = useState<number | null>(null);
+  const autoEndingSessionIdRef = useRef<string | null>(null);
+  const autoEndRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Launch Live Assessment Modal state
   const [showLaunchModal, setShowLaunchModal] = useState(false);
@@ -154,17 +170,79 @@ export const TeacherDashboardPage: React.FC = () => {
     }
   };
 
-  // Periodic refresh for active session participants
+  const handleAutoEndExpiredSession = useCallback(
+    async (sessionId: string, roomCode?: string) => {
+      if (autoEndingSessionIdRef.current === sessionId) return;
+      autoEndingSessionIdRef.current = sessionId;
+
+      try {
+        const completedSession = await sessionService.updateSessionStatus(sessionId, 'completed');
+        setActiveSession((prev) =>
+          prev && prev.id === sessionId
+            ? { ...completedSession, quiz_title: completedSession.quiz_title || prev.quiz_title }
+            : prev
+        );
+        setSessionTimeLeftSeconds(0);
+        setStatusMessage(
+          `Time expired for room "${roomCode || completedSession.room_code}" — activity ended automatically and attempts were finalized.`
+        );
+        await loadMetrics();
+      } catch (err) {
+        console.warn('Automatic session completion failed:', err);
+        setStatusMessage(
+          `Time expired, but automatic completion failed: ${
+            err instanceof Error ? err.message : 'Network error'
+          }. Tap End Activity to close manually.`
+        );
+        if (autoEndRetryTimerRef.current) {
+          clearTimeout(autoEndRetryTimerRef.current);
+        }
+        autoEndRetryTimerRef.current = setTimeout(() => {
+          if (autoEndingSessionIdRef.current === sessionId) {
+            autoEndingSessionIdRef.current = null;
+          }
+        }, 5000);
+      }
+    },
+    [loadMetrics]
+  );
+
   useEffect(() => {
-    if (!activeSession || activeSession.status === 'completed') return;
+    return () => {
+      if (autoEndRetryTimerRef.current) {
+        clearTimeout(autoEndRetryTimerRef.current);
+      }
+    };
+  }, []);
+
+  const activeSessionId = activeSession?.id;
+  const activeSessionRoomCode = activeSession?.room_code;
+  const activeSessionStatus = activeSession?.status;
+  const activeSessionExpiresAt = activeSession?.expires_at;
+  const activeSessionCreatedAt = activeSession?.created_at;
+  const activeSessionPausedRemainingMs = activeSession?.paused_remaining_ms;
+
+  // Periodic refresh for active session status and participants
+  useEffect(() => {
+    if (!activeSessionId || activeSessionStatus === 'completed' || activeSessionStatus === 'archived') {
+      return;
+    }
 
     const interval = setInterval(async () => {
       try {
-        const updated = await sessionService.getSessionById(activeSession.id);
+        const updated = await sessionService.getSessionById(activeSessionId);
         if (updated) {
-          setActiveSession(updated);
+          setActiveSession((prev) =>
+            prev && prev.id === activeSessionId
+              ? { ...updated, quiz_title: updated.quiz_title || prev.quiz_title }
+              : updated
+          );
+          if (updated.status === 'completed') {
+            await loadMetrics();
+            return;
+          }
         }
-        const parts = await sessionService.getSessionParticipants(activeSession.id);
+        const parts = await sessionService.getSessionParticipants(activeSessionId);
         setParticipants(parts);
       } catch (err) {
         console.warn('Error polling session state:', err);
@@ -172,7 +250,75 @@ export const TeacherDashboardPage: React.FC = () => {
     }, 4000);
 
     return () => clearInterval(interval);
-  }, [activeSession]);
+  }, [activeSessionId, activeSessionStatus, loadMetrics]);
+
+  // Authoritative wall-clock timer for launched teacher assessment sessions
+  useEffect(() => {
+    if (!activeSessionId || activeSessionStatus === 'completed' || activeSessionStatus === 'archived') {
+      setSessionTimeLeftSeconds(null);
+      return;
+    }
+
+    if (!activeSessionExpiresAt) {
+      setSessionTimeLeftSeconds(null);
+      return;
+    }
+
+    const deadlineMs = new Date(activeSessionExpiresAt).getTime();
+    if (!Number.isFinite(deadlineMs)) {
+      setSessionTimeLeftSeconds(null);
+      return;
+    }
+
+    if (activeSessionStatus === 'paused') {
+      const pausedSeconds =
+        activeSessionPausedRemainingMs !== undefined
+          ? Math.max(0, Math.ceil(activeSessionPausedRemainingMs / 1000))
+          : Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
+      setSessionTimeLeftSeconds(pausedSeconds);
+      return;
+    }
+
+    if (activeSessionStatus === 'waiting') {
+      if (activeSessionCreatedAt) {
+        const durationMs = deadlineMs - new Date(activeSessionCreatedAt).getTime();
+        setSessionTimeLeftSeconds(Math.max(0, Math.ceil(durationMs / 1000)));
+      } else {
+        setSessionTimeLeftSeconds(Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000)));
+      }
+      return;
+    }
+
+    const syncCountdown = () => {
+      const remaining = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
+      setSessionTimeLeftSeconds(remaining);
+      if (remaining <= 0) {
+        void handleAutoEndExpiredSession(activeSessionId, activeSessionRoomCode);
+      }
+    };
+
+    syncCountdown();
+    const timer = setInterval(syncCountdown, 250);
+    const handleWakeSync = () => syncCountdown();
+    document.addEventListener('visibilitychange', handleWakeSync);
+    window.addEventListener('focus', handleWakeSync);
+    window.addEventListener('pageshow', handleWakeSync);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleWakeSync);
+      window.removeEventListener('focus', handleWakeSync);
+      window.removeEventListener('pageshow', handleWakeSync);
+    };
+  }, [
+    activeSessionId,
+    activeSessionRoomCode,
+    activeSessionStatus,
+    activeSessionExpiresAt,
+    activeSessionCreatedAt,
+    activeSessionPausedRemainingMs,
+    handleAutoEndExpiredSession,
+  ]);
 
   const handleCopyRoom = () => {
     if (!activeSession) return;
@@ -185,7 +331,7 @@ export const TeacherDashboardPage: React.FC = () => {
     const targetQuiz = quiz || quizzes.find((q) => !q.is_archived) || quizzes[0];
     if (targetQuiz) {
       setLaunchQuizId(targetQuiz.id);
-      setLaunchDuration(targetQuiz.time_limit_minutes || 20);
+      setLaunchDuration(targetQuiz.time_limit_minutes ?? 20);
     }
     setLaunchMode('student_paced');
     setLaunchWaitingRoom(false);
@@ -213,7 +359,7 @@ export const TeacherDashboardPage: React.FC = () => {
       const newSession = await sessionService.createLiveSession({
         teacherId,
         quizId: launchQuizId,
-        quizTitle: selectedQuiz?.title,
+        quizTitle: selectedQuiz?.title || verifiedQuiz.title,
         mode: launchMode,
         durationMinutes: launchDuration > 0 ? launchDuration : undefined,
         requireWaitingRoom: launchWaitingRoom,
@@ -224,7 +370,11 @@ export const TeacherDashboardPage: React.FC = () => {
       // Set to active immediately if waiting room is false, or keep in waiting state
       const activatedSession = await sessionService.updateSessionStatus(newSession.id, 'active');
 
-      setActiveSession(activatedSession);
+      autoEndingSessionIdRef.current = null;
+      setActiveSession({
+        ...activatedSession,
+        quiz_title: activatedSession.quiz_title || selectedQuiz?.title || verifiedQuiz.title,
+      });
       setShowLaunchModal(false);
       setStatusMessage(`🚀 Live room "${activatedSession.room_code}" launched successfully!`);
       setTimeout(() => setStatusMessage(null), 4000);
@@ -247,7 +397,13 @@ export const TeacherDashboardPage: React.FC = () => {
     if (!activeSession) return;
     try {
       const updated = await sessionService.updateSessionStatus(activeSession.id, status);
-      setActiveSession(updated);
+      setActiveSession((prev) => ({
+        ...updated,
+        quiz_title: updated.quiz_title || prev?.quiz_title,
+      }));
+      if (status === 'completed') {
+        await loadMetrics();
+      }
       setStatusMessage(
         status === 'active'
           ? 'Assessment resumed/active.'
@@ -463,7 +619,37 @@ export const TeacherDashboardPage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-4">
+                <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                  {/* Live Session Countdown Timer */}
+                  <div
+                    data-testid="teacher-session-timer"
+                    className={`rounded-xl px-4 py-2 text-center shadow-sm border transition-colors ${
+                      activeSession.status === 'paused'
+                        ? 'bg-amber-50/90 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-300'
+                        : activeSession.expires_at && sessionTimeLeftSeconds !== null && sessionTimeLeftSeconds <= 60
+                        ? 'bg-red-50 dark:bg-red-950/60 border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 animate-pulse'
+                        : activeSession.expires_at && sessionTimeLeftSeconds !== null && sessionTimeLeftSeconds <= 300
+                        ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-600 dark:text-amber-400'
+                        : 'bg-white dark:bg-navy-950 border-brand-200 dark:border-brand-800 text-navy-900 dark:text-white'
+                    }`}
+                  >
+                    <span className="text-[10px] uppercase font-semibold opacity-75 block tracking-wider">
+                      {activeSession.status === 'paused'
+                        ? 'TIME PAUSED'
+                        : activeSession.status === 'waiting'
+                        ? 'READY DURATION'
+                        : 'TIME REMAINING'}
+                    </span>
+                    <div className="flex items-center justify-center gap-1.5 mt-0.5">
+                      <Clock className="h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" />
+                      <span className="text-xl sm:text-2xl font-mono font-extrabold tabular-nums">
+                        {activeSession.expires_at && sessionTimeLeftSeconds !== null
+                          ? formatSessionCountdown(sessionTimeLeftSeconds)
+                          : 'Untimed'}
+                      </span>
+                    </div>
+                  </div>
+
                   {/* Room PIN Pill */}
                   <div className="bg-white dark:bg-navy-950 border border-brand-200 dark:border-brand-800 rounded-xl px-4 py-2 text-center shadow-sm">
                     <span className="text-[10px] uppercase font-semibold text-navy-400 block tracking-wider">
@@ -1069,7 +1255,14 @@ export const TeacherDashboardPage: React.FC = () => {
             </label>
             <select
               value={launchQuizId}
-              onChange={(e) => setLaunchQuizId(e.target.value)}
+              onChange={(e) => {
+                const nextQuizId = e.target.value;
+                setLaunchQuizId(nextQuizId);
+                const pickedQuiz = quizzes.find((q) => q.id === nextQuizId);
+                if (pickedQuiz) {
+                  setLaunchDuration(pickedQuiz.time_limit_minutes ?? 20);
+                }
+              }}
               className="input-3d w-full px-3.5 py-2.5 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-950 text-sm font-semibold text-navy-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
             >
               {quizzes.map((q) => (

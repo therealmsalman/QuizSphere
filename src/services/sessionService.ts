@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { Json } from '../types/database.types';
 import {
   LiveSession,
   Participant,
@@ -44,6 +45,52 @@ export interface StudentAnswerPayload {
   numeric_response?: number;
   matching_pairs?: Record<string, string>;
   is_flagged_for_review?: boolean;
+}
+
+function parsePausedRemainingMs(settings: unknown): number | undefined {
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return undefined;
+  const raw = (settings as Record<string, unknown>).paused_remaining_ms;
+  return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? raw : undefined;
+}
+
+interface LiveSessionRowShape {
+  id: string;
+  room_code: string;
+  teacher_id: string;
+  quiz_id: string;
+  class_id: string | null;
+  mode: string;
+  status: string;
+  current_question_index: number;
+  allow_guest_join: boolean;
+  require_waiting_room: boolean;
+  is_locked: boolean;
+  started_at: string | null;
+  ended_at: string | null;
+  expires_at: string | null;
+  settings?: unknown;
+  created_at: string;
+}
+
+function mapLiveSessionRow(row: LiveSessionRowShape): LiveSession {
+  return {
+    id: row.id,
+    room_code: row.room_code,
+    teacher_id: row.teacher_id,
+    quiz_id: row.quiz_id,
+    class_id: row.class_id ?? undefined,
+    mode: row.mode as SessionMode,
+    status: row.status as SessionStatus,
+    current_question_index: row.current_question_index,
+    allow_guest_join: row.allow_guest_join,
+    require_waiting_room: row.require_waiting_room,
+    is_locked: row.is_locked,
+    started_at: row.started_at ?? undefined,
+    ended_at: row.ended_at ?? undefined,
+    expires_at: row.expires_at ?? undefined,
+    paused_remaining_ms: parsePausedRemainingMs(row.settings),
+    created_at: row.created_at,
+  };
 }
 
 export const sessionService = {
@@ -172,23 +219,7 @@ export const sessionService = {
 
     if (!data) return null;
 
-    return {
-      id: data.id,
-      room_code: data.room_code,
-      teacher_id: data.teacher_id,
-      quiz_id: data.quiz_id,
-      class_id: data.class_id ?? undefined,
-      mode: data.mode as SessionMode,
-      status: data.status as SessionStatus,
-      current_question_index: data.current_question_index,
-      allow_guest_join: data.allow_guest_join,
-      require_waiting_room: data.require_waiting_room,
-      is_locked: data.is_locked,
-      started_at: data.started_at ?? undefined,
-      ended_at: data.ended_at ?? undefined,
-      expires_at: data.expires_at ?? undefined,
-      created_at: data.created_at,
-    };
+    return mapLiveSessionRow(data);
   },
 
   /** Lists every live session owned by a teacher, including completed and archived rooms. */
@@ -207,23 +238,7 @@ export const sessionService = {
       throw new Error(`Failed to load quiz session history: ${error.message}`);
     }
 
-    return (data || []).map((row) => ({
-      id: row.id,
-      room_code: row.room_code,
-      teacher_id: row.teacher_id,
-      quiz_id: row.quiz_id,
-      class_id: row.class_id ?? undefined,
-      mode: row.mode as SessionMode,
-      status: row.status as SessionStatus,
-      current_question_index: row.current_question_index,
-      allow_guest_join: row.allow_guest_join,
-      require_waiting_room: row.require_waiting_room,
-      is_locked: row.is_locked,
-      started_at: row.started_at ?? undefined,
-      ended_at: row.ended_at ?? undefined,
-      expires_at: row.expires_at ?? undefined,
-      created_at: row.created_at,
-    }));
+    return (data || []).map(mapLiveSessionRow);
   },
 
   /**
@@ -571,23 +586,7 @@ export const sessionService = {
       return null;
     }
 
-    return {
-      id: data.id,
-      room_code: data.room_code,
-      teacher_id: data.teacher_id,
-      quiz_id: data.quiz_id,
-      class_id: data.class_id ?? undefined,
-      mode: data.mode as SessionMode,
-      status: data.status as SessionStatus,
-      current_question_index: data.current_question_index,
-      allow_guest_join: data.allow_guest_join,
-      require_waiting_room: data.require_waiting_room,
-      is_locked: data.is_locked,
-      started_at: data.started_at ?? undefined,
-      ended_at: data.ended_at ?? undefined,
-      expires_at: data.expires_at ?? undefined,
-      created_at: data.created_at,
-    };
+    return mapLiveSessionRow(data);
   },
 
   /**
@@ -608,23 +607,7 @@ export const sessionService = {
       return null;
     }
 
-    return {
-      id: data.id,
-      room_code: data.room_code,
-      teacher_id: data.teacher_id,
-      quiz_id: data.quiz_id,
-      class_id: data.class_id ?? undefined,
-      mode: data.mode as SessionMode,
-      status: data.status as SessionStatus,
-      current_question_index: data.current_question_index,
-      allow_guest_join: data.allow_guest_join,
-      require_waiting_room: data.require_waiting_room,
-      is_locked: data.is_locked,
-      started_at: data.started_at ?? undefined,
-      ended_at: data.ended_at ?? undefined,
-      expires_at: data.expires_at ?? undefined,
-      created_at: data.created_at,
-    };
+    return mapLiveSessionRow(data);
   },
 
   /**
@@ -775,24 +758,88 @@ export const sessionService = {
 
   /**
    * Updates session status (active, paused, completed, archived).
+   * Preserves remaining room time across waiting -> active and paused -> active transitions,
+   * and finalizes open attempts + post-exam releases atomically on completion.
    */
   async updateSessionStatus(sessionId: string, status: SessionStatus): Promise<LiveSession> {
     if (!isSupabaseConfigured) {
       throw new Error('Supabase client is not configured.');
     }
 
-    const existing = status === 'active' ? await this.getSessionById(sessionId) : null;
+    if (status === 'completed') {
+      const { error: rpcError } = await supabase.rpc('complete_live_session', {
+        p_session_id: sessionId,
+      });
+
+      const isMissingRpc =
+        rpcError &&
+        (rpcError.code === 'PGRST202' ||
+          rpcError.code === '42883' ||
+          /could not find the function|unknown rpc/i.test(rpcError.message || ''));
+
+      if (rpcError && !isMissingRpc) {
+        throw new Error(`Failed to complete session: ${rpcError.message}`);
+      }
+
+      if (!rpcError) {
+        const updated = await this.getSessionById(sessionId);
+        if (!updated) {
+          throw new Error(`Session ${sessionId} not found after completion.`);
+        }
+        return updated;
+      }
+    }
+
+    const { data: existingRow } =
+      status === 'active' || status === 'paused'
+        ? await supabase
+            .from('live_sessions')
+            .select('status, created_at, started_at, expires_at, settings')
+            .eq('id', sessionId)
+            .maybeSingle()
+        : { data: null };
+
+    const existingSettings =
+      existingRow?.settings &&
+      typeof existingRow.settings === 'object' &&
+      !Array.isArray(existingRow.settings)
+        ? { ...(existingRow.settings as Record<string, unknown>) }
+        : undefined;
+
     let nextExpiresAt: string | undefined;
-    if (
-      existing &&
-      existing.status === 'waiting' &&
-      existing.expires_at &&
-      existing.created_at
-    ) {
-      const durationMs =
-        new Date(existing.expires_at).getTime() - new Date(existing.created_at).getTime();
-      if (durationMs > 0) {
-        nextExpiresAt = new Date(Date.now() + durationMs).toISOString();
+    let nextSettings: Json | undefined;
+
+    if (status === 'paused' && existingRow) {
+      const settingsCopy = { ...(existingSettings || {}) };
+      if (existingRow.expires_at) {
+        settingsCopy.paused_remaining_ms = Math.max(
+          0,
+          new Date(existingRow.expires_at).getTime() - Date.now()
+        );
+        settingsCopy.paused_at = new Date().toISOString();
+      }
+      nextSettings = settingsCopy as Json;
+    } else if (status === 'active' && existingRow) {
+      if (existingRow.status === 'paused') {
+        const pausedRemainingMs = parsePausedRemainingMs(existingRow.settings);
+        if (pausedRemainingMs !== undefined) {
+          nextExpiresAt = new Date(Date.now() + pausedRemainingMs).toISOString();
+        }
+        if (existingSettings) {
+          delete existingSettings.paused_remaining_ms;
+          delete existingSettings.paused_at;
+          nextSettings = existingSettings as Json;
+        }
+      } else if (
+        existingRow.status === 'waiting' &&
+        existingRow.expires_at &&
+        existingRow.created_at
+      ) {
+        const durationMs =
+          new Date(existingRow.expires_at).getTime() - new Date(existingRow.created_at).getTime();
+        if (durationMs > 0) {
+          nextExpiresAt = new Date(Date.now() + durationMs).toISOString();
+        }
       }
     }
 
@@ -800,9 +847,12 @@ export const sessionService = {
       .from('live_sessions')
       .update({
         status,
-        started_at: status === 'active' ? new Date().toISOString() : undefined,
-        ended_at: status === 'completed' ? new Date().toISOString() : undefined,
+        ...(status === 'active' && !existingRow?.started_at
+          ? { started_at: new Date().toISOString() }
+          : {}),
+        ...(status === 'completed' ? { ended_at: new Date().toISOString() } : {}),
         ...(nextExpiresAt ? { expires_at: nextExpiresAt } : {}),
+        ...(nextSettings !== undefined ? { settings: nextSettings } : {}),
       })
       .eq('id', sessionId);
 

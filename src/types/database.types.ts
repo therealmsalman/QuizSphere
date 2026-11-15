@@ -738,6 +738,12 @@ export interface Database {
         };
         Returns: Json;
       };
+      complete_live_session: {
+        Args: {
+          p_session_id: string;
+        };
+        Returns: Json;
+      };
       delete_quiz: {
         Args: {
           p_quiz_id: string;

@@ -154,6 +154,7 @@ export interface LiveSession {
   started_at?: string;
   ended_at?: string;
   expires_at?: string;
+  paused_remaining_ms?: number;
   created_at: string;
 }
 
