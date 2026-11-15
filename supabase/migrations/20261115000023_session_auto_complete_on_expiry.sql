@@ -13,7 +13,7 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_session public.live_sessions%ROWTYPE;
-    v_quiz_feedback public.feedback_release;
+    v_quiz_feedback TEXT;
     v_open_attempt RECORD;
     v_finalized_count INTEGER := 0;
 BEGIN
