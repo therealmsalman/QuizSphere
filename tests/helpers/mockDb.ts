@@ -686,6 +686,36 @@ export const mockSupabase: any = {
         dbState.attempts.push(attempt);
       }
 
+      const quiz = dbState.quizzes.find((q) => q.id === session.quiz_id);
+      const rawLimit =
+        quiz?.time_limit_minutes !== undefined && quiz.time_limit_minutes !== null && quiz.time_limit_minutes > 0
+          ? Number(quiz.time_limit_minutes)
+          : null;
+      const expiresRemaining = session.expires_at
+        ? Math.max(0, Math.floor((new Date(session.expires_at).getTime() - Date.now()) / 1000))
+        : null;
+      const studentStartedAt = (attempt as Record<string, unknown>).student_started_at as string | undefined;
+
+      let hasTimeLimit = false;
+      let timeLimitMinutes = 0;
+      let remainingSeconds = 0;
+
+      if (rawLimit !== null) {
+        hasTimeLimit = true;
+        timeLimitMinutes = rawLimit;
+        const elapsed = studentStartedAt
+          ? Math.max(0, Math.floor((Date.now() - new Date(studentStartedAt).getTime()) / 1000))
+          : 0;
+        remainingSeconds = Math.max(0, rawLimit * 60 - elapsed);
+        if (expiresRemaining !== null) {
+          remainingSeconds = Math.min(remainingSeconds, expiresRemaining);
+        }
+      } else if (session.expires_at) {
+        hasTimeLimit = true;
+        remainingSeconds = expiresRemaining ?? 0;
+        timeLimitMinutes = Math.max(1, Math.ceil(remainingSeconds / 60));
+      }
+
       return {
         data: {
           session_id: session.id,
@@ -699,6 +729,84 @@ export const mockSupabase: any = {
           is_approved: Boolean(participant.is_approved || participant.status === 'active'),
           attempt_id: attempt.id,
           expires_at: session.expires_at,
+          quiz_title: quiz?.title || 'Assessment',
+          quiz_description: quiz?.description || null,
+          quiz_topic: quiz?.topic || null,
+          quiz_difficulty: quiz?.difficulty || 'medium',
+          time_limit_minutes: timeLimitMinutes,
+          has_time_limit: hasTimeLimit,
+          has_started: Boolean(studentStartedAt),
+          remaining_seconds: remainingSeconds,
+        },
+        error: null,
+      };
+    }
+
+    if (funcName === 'get_student_assessment_policy') {
+      const attempt = dbState.attempts.find((a) => a.id === params.p_attempt_id);
+      const quiz = attempt ? dbState.quizzes.find((q) => q.id === attempt.quiz_id) : undefined;
+      return {
+        data: {
+          allow_previous_editing: (quiz?.settings as Record<string, unknown> | undefined)?.allow_previous_editing !== false,
+        },
+        error: null,
+      };
+    }
+
+    if (funcName === 'start_student_assessment') {
+      const attempt = dbState.attempts.find(
+        (a) => a.id === params.p_attempt_id && a.participant_id === params.p_participant_id
+      ) as Record<string, any> | undefined;
+      if (!attempt) {
+        return { data: null, error: { message: 'Assessment attempt was not found for this participant.' } };
+      }
+      const session = dbState.live_sessions.find((s) => s.id === attempt.session_id);
+      if (!session || session.status !== 'active') {
+        return { data: null, error: { message: 'The instructor has not started this assessment yet.' } };
+      }
+      if (session.expires_at && new Date(session.expires_at) <= new Date()) {
+        return { data: null, error: { message: 'The assessment deadline has expired.' } };
+      }
+      const quiz = dbState.quizzes.find((q) => q.id === attempt.quiz_id);
+      if (!attempt.student_started_at) {
+        attempt.student_started_at = new Date().toISOString();
+        attempt.started_at = attempt.student_started_at;
+      }
+
+      const rawLimit =
+        quiz?.time_limit_minutes !== undefined && quiz.time_limit_minutes !== null && quiz.time_limit_minutes > 0
+          ? Number(quiz.time_limit_minutes)
+          : null;
+      const expiresRemaining = session.expires_at
+        ? Math.max(0, Math.floor((new Date(session.expires_at).getTime() - Date.now()) / 1000))
+        : null;
+
+      let hasTimeLimit = false;
+      let timeLimitMinutes = 0;
+      let remainingSeconds = 0;
+
+      if (rawLimit !== null) {
+        hasTimeLimit = true;
+        timeLimitMinutes = rawLimit;
+        const elapsed = Math.max(
+          0,
+          Math.floor((Date.now() - new Date(attempt.student_started_at).getTime()) / 1000)
+        );
+        remainingSeconds = Math.max(0, rawLimit * 60 - elapsed);
+        if (expiresRemaining !== null) {
+          remainingSeconds = Math.min(remainingSeconds, expiresRemaining);
+        }
+      } else if (session.expires_at) {
+        hasTimeLimit = true;
+        remainingSeconds = expiresRemaining ?? 0;
+        timeLimitMinutes = Math.max(1, Math.ceil(remainingSeconds / 60));
+      }
+
+      return {
+        data: {
+          remaining_seconds: remainingSeconds,
+          has_time_limit: hasTimeLimit,
+          time_limit_minutes: timeLimitMinutes,
         },
         error: null,
       };
@@ -792,9 +900,8 @@ export const mockSupabase: any = {
         return { data: existingResult, error: null };
       }
 
-      const session = dbState.live_sessions.find((s) => s.id === attempt.session_id);
-      if (session && session.expires_at && new Date(session.expires_at) < new Date()) {
-        return { data: null, error: { message: 'Session deadline has expired.' } };
+      if (attempt.status !== 'in_progress' && attempt.status !== 'timed_out') {
+        return { data: null, error: { message: `Attempt is ${attempt.status} and cannot be graded.` } };
       }
 
       // Retrieve full questions and options with correct flags

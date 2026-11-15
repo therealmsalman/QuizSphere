@@ -190,8 +190,8 @@ export function validateQuizImport(rawInput: string | unknown): ValidationResult
   }
 
   const defaultSettings: QuizSettings = {
-    shuffle_questions: Boolean((parsed.settings as Record<string, unknown>)?.shuffle_questions),
-    shuffle_options: Boolean((parsed.settings as Record<string, unknown>)?.shuffle_options),
+    shuffle_questions: false,
+    shuffle_options: false,
     allow_partial_credit: Boolean((parsed.settings as Record<string, unknown>)?.allow_partial_credit ?? true),
     enable_negative_marking: Boolean((parsed.settings as Record<string, unknown>)?.enable_negative_marking),
   };
@@ -235,7 +235,10 @@ export function exportQuizToJson(quiz: Quiz): string {
     passing_score: quiz.passing_score,
     allow_previous_editing: quiz.allow_previous_editing,
     feedback_release: quiz.feedback_release,
-    settings: quiz.settings,
+    settings: {
+      allow_partial_credit: Boolean(quiz.settings?.allow_partial_credit ?? true),
+      enable_negative_marking: Boolean(quiz.settings?.enable_negative_marking),
+    },
     questions: (quiz.questions || []).map((q, idx) => ({
       order_index: idx,
       type: q.type,

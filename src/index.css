@@ -300,3 +300,17 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+.exam-lockdown-active {
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.exam-lockdown-active input,
+.exam-lockdown-active textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}

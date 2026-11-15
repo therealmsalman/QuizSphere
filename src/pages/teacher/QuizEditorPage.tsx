@@ -67,8 +67,6 @@ export const QuizEditorPage: React.FC = () => {
   const [availableUntil, setAvailableUntil] = useState<string>('');
 
   // Settings State
-  const [shuffleQuestions, setShuffleQuestions] = useState(false);
-  const [shuffleOptions, setShuffleOptions] = useState(false);
   const [allowPartial, setAllowPartial] = useState(true);
   const [negativeMarking, setNegativeMarking] = useState(false);
 
@@ -120,8 +118,6 @@ export const QuizEditorPage: React.FC = () => {
           setFeedbackRelease(found.feedback_release);
           setAvailableFrom(found.available_from || '');
           setAvailableUntil(found.available_until || '');
-          setShuffleQuestions(Boolean(found.settings.shuffle_questions));
-          setShuffleOptions(Boolean(found.settings.shuffle_options));
           setAllowPartial(Boolean(found.settings.allow_partial_credit ?? true));
           setNegativeMarking(Boolean(found.settings.enable_negative_marking));
           setQuestions(found.questions || []);
@@ -182,8 +178,8 @@ export const QuizEditorPage: React.FC = () => {
           available_from: availableFrom || null,
           available_until: availableUntil || null,
           settings: {
-            shuffle_questions: shuffleQuestions,
-            shuffle_options: shuffleOptions,
+            shuffle_questions: false,
+            shuffle_options: false,
             allow_partial_credit: allowPartial,
             enable_negative_marking: negativeMarking,
           },
@@ -235,8 +231,6 @@ export const QuizEditorPage: React.FC = () => {
       feedbackRelease,
       availableFrom,
       availableUntil,
-      shuffleQuestions,
-      shuffleOptions,
       allowPartial,
       negativeMarking,
       questions,
@@ -271,8 +265,6 @@ export const QuizEditorPage: React.FC = () => {
     feedbackRelease,
     availableFrom,
     availableUntil,
-    shuffleQuestions,
-    shuffleOptions,
     allowPartial,
     negativeMarking,
     questions,
@@ -405,8 +397,8 @@ export const QuizEditorPage: React.FC = () => {
       available_from: availableFrom || null,
       available_until: availableUntil || null,
       settings: {
-        shuffle_questions: shuffleQuestions,
-        shuffle_options: shuffleOptions,
+        shuffle_questions: false,
+        shuffle_options: false,
         allow_partial_credit: allowPartial,
         enable_negative_marking: negativeMarking,
       },
@@ -442,8 +434,6 @@ export const QuizEditorPage: React.FC = () => {
     setTimeLimit(imported.time_limit_minutes);
     setPassingScore(imported.passing_score || passingScore);
     setAttemptLimit(imported.attempt_limit || 1);
-    setShuffleQuestions(Boolean(imported.settings?.shuffle_questions));
-    setShuffleOptions(Boolean(imported.settings?.shuffle_options));
     setAllowPartial(Boolean(imported.settings?.allow_partial_credit ?? true));
     setNegativeMarking(Boolean(imported.settings?.enable_negative_marking));
     setQuestions(imported.questions || []);
@@ -694,27 +684,7 @@ export const QuizEditorPage: React.FC = () => {
             </div>
 
             {/* Delivery Toggles */}
-            <div className="pt-3 border-t border-navy-100 dark:border-navy-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
-              <label className="flex items-center gap-2 cursor-pointer text-navy-700 dark:text-navy-300">
-                <input
-                  type="checkbox"
-                  checked={shuffleQuestions}
-                  onChange={(e) => setShuffleQuestions(e.target.checked)}
-                  className="rounded border-navy-300 text-brand-600 focus:ring-brand-500"
-                />
-                <span>Randomize Question Order</span>
-              </label>
-
-              <label className="flex items-center gap-2 cursor-pointer text-navy-700 dark:text-navy-300">
-                <input
-                  type="checkbox"
-                  checked={shuffleOptions}
-                  onChange={(e) => setShuffleOptions(e.target.checked)}
-                  className="rounded border-navy-300 text-brand-600 focus:ring-brand-500"
-                />
-                <span>Randomize Choice Options</span>
-              </label>
-
+            <div className="pt-3 border-t border-navy-100 dark:border-navy-800 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <label className="flex items-center gap-2 cursor-pointer text-navy-700 dark:text-navy-300">
                 <input
                   type="checkbox"

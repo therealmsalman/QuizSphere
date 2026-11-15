@@ -73,8 +73,8 @@ export interface Question {
 }
 
 export interface QuizSettings {
-  shuffle_questions: boolean;
-  shuffle_options: boolean;
+  shuffle_questions?: boolean;
+  shuffle_options?: boolean;
   allow_partial_credit: boolean;
   enable_negative_marking: boolean;
   [key: string]: unknown;

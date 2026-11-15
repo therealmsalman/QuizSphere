@@ -10,10 +10,15 @@ import {
   Download,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
   Lock,
   Hourglass,
   RefreshCw,
   Award,
+  ShieldCheck,
+  ShieldAlert,
+  Maximize2,
+  PhoneIncoming,
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { Card, CardContent } from '../../components/common/Card';
@@ -21,6 +26,15 @@ import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { Question, LiveSession, Participant, Attempt, Result, ReleasedAttemptReview } from '../../types';
 import { sessionService, JoinSessionResponse, StudentAnswerPayload } from '../../services/sessionService';
+import {
+  attachExamLockdownGuards,
+  isFullscreenActive,
+  LockdownReason,
+  requestExamFullscreen,
+} from '../../lib/examLockdown';
+
+const MAX_LOCKDOWN_VIOLATIONS = 3;
+type AutoSubmitReason = 'time_expired' | 'session_ended' | 'lockdown_violations';
 
 export const ExaminationPage: React.FC = () => {
   const location = useLocation();
@@ -95,7 +109,12 @@ export const ExaminationPage: React.FC = () => {
     return cached ? JSON.parse(cached) : {};
   });
 
-  // Timer State
+  // Timer State (authoritative wall-clock deadline + timed/untimed flag)
+  const initialHasTimeLimit =
+    typeof joinState.assessment.hasTimeLimit === 'boolean'
+      ? joinState.assessment.hasTimeLimit
+      : (joinState.assessment.timeLimitMinutes || 0) > 0 || Boolean(joinState.session.expires_at);
+  const [hasTimeLimit, setHasTimeLimit] = useState<boolean>(initialHasTimeLimit);
   const [timeLeftSeconds, setTimeLeftSeconds] = useState<number>(joinState.remainingSeconds);
 
   const [autosaveIndicator, setAutosaveIndicator] = useState<'saved' | 'saving' | 'error'>('saved');
@@ -104,6 +123,15 @@ export const ExaminationPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionResult, setSubmissionResult] = useState<Result | null>(null);
   const [releasedReview, setReleasedReview] = useState<ReleasedAttemptReview | null>(null);
+  const [autoSubmitReason, setAutoSubmitReason] = useState<AutoSubmitReason | null>(null);
+  const [autoSubmitError, setAutoSubmitError] = useState<string | null>(null);
+
+  // Exam Lockdown State
+  const examContainerRef = useRef<HTMLDivElement>(null);
+  const [isLockdownFullscreen, setIsLockdownFullscreen] = useState<boolean>(() => isFullscreenActive());
+  const [isWakeLockActive, setIsWakeLockActive] = useState<boolean>(false);
+  const [lockdownViolations, setLockdownViolations] = useState<number>(0);
+  const [lockdownShieldReason, setLockdownShieldReason] = useState<LockdownReason | null>(null);
 
   useEffect(() => {
     sessionStorage.setItem(questionPositionKey, String(currentIndex));
@@ -112,6 +140,13 @@ export const ExaminationPage: React.FC = () => {
   const autosaveDebounceRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const queuedAnswerPayloadsRef = useRef<Map<string, StudentAnswerPayload>>(new Map());
   const activeAnswerWritesRef = useRef<Map<string, Promise<void>>>(new Map());
+  const deadlineAtMsRef = useRef<number | null>(
+    joinState.hasStarted && initialHasTimeLimit
+      ? Date.now() + Math.max(0, joinState.remainingSeconds) * 1000
+      : null
+  );
+  const isAutoSubmittingRef = useRef<boolean>(false);
+  const hasSubmittedRef = useRef<boolean>(false);
 
   // Android browser/hardware back emits popstate. Keep a guard entry on the
   // history stack so a back press opens our in-app confirmation instead of
@@ -218,75 +253,181 @@ export const ExaminationPage: React.FC = () => {
     };
   }, [attempt.id, participant.id, submissionResult]);
 
-  // 1. Polling for waiting room status & teacher question stepping
-  useEffect(() => {
-    let interval: NodeJS.Timeout | null = null;
+  const timeLeftRef = useRef<number>(timeLeftSeconds);
+  timeLeftRef.current = timeLeftSeconds;
 
-    if (session.status === 'waiting' || !participant.is_approved || session.mode === 'teacher_paced') {
-      interval = setInterval(async () => {
+  const handleAutoSubmit = useCallback(
+    async (reason: AutoSubmitReason = 'time_expired') => {
+      if (isAutoSubmittingRef.current || hasSubmittedRef.current) return;
+      isAutoSubmittingRef.current = true;
+      setIsSubmitting(true);
+      setAutoSubmitReason(reason);
+      setAutoSubmitError(null);
+      setIsSubmitModalOpen(false);
+      setLockdownShieldReason(null);
+
+      try {
         try {
-          const freshSession = await sessionService.getSessionById(session.id);
-          if (freshSession) {
-            setSession(freshSession);
-            if (freshSession.mode === 'teacher_paced') {
-              setCurrentIndex(freshSession.current_question_index);
+          await flushPendingAnswers();
+        } catch {
+          // If the server deadline passed moments before flush completed, still submit immediately.
+        }
+        const res = await sessionService.submitAttempt(attempt.id);
+        hasSubmittedRef.current = true;
+        setAttempt((prev) => ({ ...prev, status: 'submitted' }));
+        localStorage.removeItem(`quizsphere-answers-${session.room_code}`);
+        localStorage.removeItem(`quizsphere-flagged-${session.room_code}`);
+        setSubmissionResult(res);
+        if (res.is_released_to_student) {
+          const review = await sessionService
+            .getReleasedAttemptReview(attempt.id, participant.id)
+            .catch(() => null);
+          if (review) {
+            setSubmissionResult(review.result);
+            setReleasedReview(review);
+          }
+        }
+      } catch (err) {
+        isAutoSubmittingRef.current = false;
+        setAutoSubmitError(
+          err instanceof Error
+            ? err.message
+            : 'Automatic submission could not reach the server. Tap Retry Submit below.'
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [attempt.id, participant.id, session.room_code]
+  );
+
+  // 1. Polling for waiting room approval, teacher question stepping, pause/end, and tighter deadlines
+  useEffect(() => {
+    if (submissionResult || session.status === 'completed' || session.status === 'archived') {
+      return;
+    }
+
+    const pollIntervalMs =
+      session.status === 'waiting' || !participant.is_approved || session.mode === 'teacher_paced'
+        ? 2000
+        : 3500;
+
+    const interval = setInterval(async () => {
+      try {
+        const freshSession = await sessionService.getSessionById(session.id);
+        if (freshSession) {
+          setSession(freshSession);
+          if (freshSession.mode === 'teacher_paced') {
+            setCurrentIndex(freshSession.current_question_index);
+          }
+          if (freshSession.expires_at && hasTimeLimit) {
+            const serverExpiryMs = new Date(freshSession.expires_at).getTime();
+            if (Number.isFinite(serverExpiryMs)) {
+              deadlineAtMsRef.current =
+                deadlineAtMsRef.current === null
+                  ? serverExpiryMs
+                  : Math.min(deadlineAtMsRef.current, serverExpiryMs);
             }
           }
+          if (freshSession.status === 'completed' || freshSession.status === 'archived') {
+            void handleAutoSubmit('session_ended');
+          }
+        }
+        if (session.status === 'waiting' || !participant.is_approved) {
           const participants = await sessionService.getSessionParticipants(session.id);
           const currentPart = participants.find((p) => p.id === participant.id);
           if (currentPart) {
             setParticipant(currentPart);
           }
-        } catch {
-          // ignore background polling blips
         }
-      }, 2000);
+      } catch {
+        // ignore background polling blips
+      }
+    }, pollIntervalMs);
+
+    return () => clearInterval(interval);
+  }, [
+    session.id,
+    session.status,
+    session.mode,
+    participant.id,
+    participant.is_approved,
+    submissionResult,
+    hasTimeLimit,
+    handleAutoSubmit,
+  ]);
+
+  // 2. Wall-Clock Synchronized Countdown Timer (accurate across mobile sleep & throttling)
+  useEffect(() => {
+    if (!hasStartedExam || attempt.status !== 'in_progress' || submissionResult || !hasTimeLimit) {
+      return;
     }
+
+    if (session.status === 'paused') {
+      deadlineAtMsRef.current = null;
+      return;
+    }
+
+    if (deadlineAtMsRef.current === null) {
+      deadlineAtMsRef.current = Date.now() + Math.max(0, timeLeftRef.current) * 1000;
+    }
+
+    const syncCountdown = () => {
+      if (deadlineAtMsRef.current === null || hasSubmittedRef.current) return;
+      const remaining = Math.max(0, Math.ceil((deadlineAtMsRef.current - Date.now()) / 1000));
+      setTimeLeftSeconds(remaining);
+      if (remaining <= 0) {
+        void handleAutoSubmit('time_expired');
+      }
+    };
+
+    syncCountdown();
+    const timer = setInterval(syncCountdown, 250);
+    const handleWakeSync = () => syncCountdown();
+    document.addEventListener('visibilitychange', handleWakeSync);
+    window.addEventListener('focus', handleWakeSync);
+    window.addEventListener('pageshow', handleWakeSync);
 
     return () => {
-      if (interval) clearInterval(interval);
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleWakeSync);
+      window.removeEventListener('focus', handleWakeSync);
+      window.removeEventListener('pageshow', handleWakeSync);
     };
-  }, [session.id, session.status, session.mode, participant.id, participant.is_approved]);
+  }, [
+    attempt.status,
+    hasStartedExam,
+    submissionResult,
+    hasTimeLimit,
+    session.status,
+    handleAutoSubmit,
+  ]);
 
-  // 2. Countdown Timer Loop
+  // 3. Mobile & Browser Exam Lockdown Guards (Fullscreen, Wake Lock, Clipboard, Focus/Drawer Shield)
   useEffect(() => {
-    if (!hasStartedExam || attempt.status !== 'in_progress' || submissionResult) return;
-    const timer = setInterval(() => {
-      setTimeLeftSeconds((prev) => {
-        if (prev <= 1) {
-          // Auto-submit when time expires
-          handleAutoSubmit();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [attempt.status, hasStartedExam, submissionResult]);
-
-  const handleAutoSubmit = useCallback(async () => {
-    if (isSubmitting || submissionResult) return;
-    setIsSubmitting(true);
-    try {
-      await flushPendingAnswers();
-      const res = await sessionService.submitAttempt(attempt.id);
-      setSubmissionResult(res);
-      if (res.is_released_to_student) {
-        const review = await sessionService
-          .getReleasedAttemptReview(attempt.id, participant.id)
-          .catch(() => null);
-        if (review) {
-          setSubmissionResult(review.result);
-          setReleasedReview(review);
-        }
-      }
-    } catch {
-      // ignore
-    } finally {
-      setIsSubmitting(false);
+    if (!hasStartedExam || attempt.status !== 'in_progress' || submissionResult) {
+      return;
     }
-  }, [attempt.id, isSubmitting, submissionResult]);
+
+    return attachExamLockdownGuards({
+      targetElement: examContainerRef.current,
+      skipHistoryTrap: true,
+      startupGraceMs: 900,
+      onFullscreenChange: setIsLockdownFullscreen,
+      onWakeLockChange: setIsWakeLockActive,
+      onInterruption: (reason) => {
+        if (hasSubmittedRef.current || isAutoSubmittingRef.current) return;
+        setLockdownShieldReason(reason);
+        setLockdownViolations((prev) => {
+          const next = prev + 1;
+          if (next >= MAX_LOCKDOWN_VIOLATIONS) {
+            void handleAutoSubmit('lockdown_violations');
+          }
+          return next;
+        });
+      },
+    });
+  }, [hasStartedExam, attempt.status, submissionResult, handleAutoSubmit]);
 
   // 3. Trigger Autosave on Answer Change
   const triggerAutosave = useCallback(
@@ -376,10 +517,17 @@ export const ExaminationPage: React.FC = () => {
   };
 
   const handleSubmit = async () => {
+    if (hasSubmittedRef.current || isAutoSubmittingRef.current) return;
     setIsSubmitting(true);
+    setAutoSubmitError(null);
     try {
-      await flushPendingAnswers();
+      try {
+        await flushPendingAnswers();
+      } catch {
+        // Proceed with submission even if pending flush encountered a cutoff edge.
+      }
       const res = await sessionService.submitAttempt(attempt.id);
+      hasSubmittedRef.current = true;
       setAttempt((prev) => ({ ...prev, status: 'submitted' }));
       localStorage.removeItem(`quizsphere-answers-${session.room_code}`);
       localStorage.removeItem(`quizsphere-flagged-${session.room_code}`);
@@ -411,9 +559,18 @@ export const ExaminationPage: React.FC = () => {
     if (!acknowledgmentChecked || isStartingExam) return;
     setIsStartingExam(true);
     setStartExamError(null);
+    // Request immersive fullscreen immediately on the student's tap (required by mobile browsers)
+    void requestExamFullscreen(examContainerRef.current);
     try {
-      const remainingSeconds = await sessionService.startStudentAssessment(attempt.id, participant.id);
-      setTimeLeftSeconds(remainingSeconds);
+      const startInfo = await sessionService.startStudentAssessment(attempt.id, participant.id, {
+        timeLimitMinutes: joinState.assessment.timeLimitMinutes,
+        expiresAt: session.expires_at,
+      });
+      setHasTimeLimit(startInfo.hasTimeLimit);
+      deadlineAtMsRef.current = startInfo.hasTimeLimit
+        ? Date.now() + startInfo.remainingSeconds * 1000
+        : null;
+      setTimeLeftSeconds(startInfo.remainingSeconds);
       setHasStartedExam(true);
     } catch (error) {
       setStartExamError(error instanceof Error ? error.message : 'Could not start the assessment.');
@@ -493,7 +650,9 @@ export const ExaminationPage: React.FC = () => {
           </div>
 
           <div className="space-y-2">
-            <Badge variant="success">ASSESSMENT COMPLETED &amp; RECORDED</Badge>
+            <Badge variant={autoSubmitReason ? 'warning' : 'success'}>
+              {autoSubmitReason ? 'AUTO-SUBMITTED & RECORDED' : 'ASSESSMENT COMPLETED & RECORDED'}
+            </Badge>
             <h1 className="text-3xl font-black text-navy-950 dark:text-white">
               Official Attempt Submitted
             </h1>
@@ -501,6 +660,31 @@ export const ExaminationPage: React.FC = () => {
               Student: {participant.student_name} &bull; Room {session.room_code}
             </p>
           </div>
+
+          {autoSubmitReason && (
+            <div
+              role="alert"
+              className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-left text-xs leading-relaxed text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200 shadow-sm flex items-start gap-3"
+            >
+              <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+              <div>
+                <p className="font-bold text-sm">
+                  {autoSubmitReason === 'time_expired'
+                    ? 'Time Over — Assessment Automatically Submitted'
+                    : autoSubmitReason === 'lockdown_violations'
+                    ? 'Lockdown Limit Reached — Assessment Automatically Submitted'
+                    : 'Session Ended — Assessment Automatically Submitted'}
+                </p>
+                <p className="mt-1">
+                  {autoSubmitReason === 'time_expired'
+                    ? 'Your timer reached 00:00, so all saved responses were automatically submitted and locked on the server.'
+                    : autoSubmitReason === 'lockdown_violations'
+                    ? 'Multiple exits from Locked Exam Mode were detected, so your saved responses were automatically submitted.'
+                    : 'Your instructor ended this assessment room, so your saved responses were automatically submitted.'}
+                </p>
+              </div>
+            </div>
+          )}
 
           <Card className="border-emerald-200 dark:border-emerald-900 bg-white dark:bg-navy-900 shadow-xl">
             <CardContent className="p-6 space-y-5">
@@ -688,14 +872,32 @@ export const ExaminationPage: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-xl bg-navy-50 p-3 dark:bg-navy-950"><span className="block text-[10px] uppercase tracking-wide text-navy-400">Time limit</span><strong className="text-sm text-navy-900 dark:text-white">{joinState.assessment.timeLimitMinutes} min</strong></div>
+                <div className="rounded-xl bg-navy-50 p-3 dark:bg-navy-950">
+                  <span className="block text-[10px] uppercase tracking-wide text-navy-400">Time limit</span>
+                  <strong className="text-sm text-navy-900 dark:text-white">
+                    {hasTimeLimit && joinState.assessment.timeLimitMinutes > 0
+                      ? `${joinState.assessment.timeLimitMinutes} min`
+                      : hasTimeLimit
+                      ? `${Math.max(1, Math.ceil(timeLeftSeconds / 60))} min`
+                      : 'Untimed'}
+                  </strong>
+                </div>
                 <div className="rounded-xl bg-navy-50 p-3 dark:bg-navy-950"><span className="block text-[10px] uppercase tracking-wide text-navy-400">Questions</span><strong className="text-sm text-navy-900 dark:text-white">{questions.length}</strong></div>
                 <div className="rounded-xl bg-navy-50 p-3 dark:bg-navy-950"><span className="block text-[10px] uppercase tracking-wide text-navy-400">Total marks</span><strong className="text-sm text-navy-900 dark:text-white">{totalMarks}</strong></div>
                 <div className="rounded-xl bg-navy-50 p-3 dark:bg-navy-950"><span className="block text-[10px] uppercase tracking-wide text-navy-400">Difficulty</span><strong className="text-sm capitalize text-navy-900 dark:text-white">{joinState.assessment.difficulty}</strong></div>
               </div>
 
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-                Your answers are saved as you work. When the timer reaches zero, your paper will be submitted automatically. Once you start, leaving the exam requires confirmation.
+              <div className="space-y-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                <p className="font-semibold flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0" />
+                  Exam Timer &amp; Mobile Lockdown Active
+                </p>
+                <p>
+                  Your answers are saved automatically as you work. When the timer reaches <strong>00:00</strong>, your assessment submits automatically with a warning notice.
+                </p>
+                <p>
+                  Starting enters <strong>Locked Fullscreen Mode</strong> (hides system navigation bars, locks back button, pull-to-refresh, copy/paste, and keeps screen awake). Exiting fullscreen or pulling down notifications counts toward the <strong>{MAX_LOCKDOWN_VIOLATIONS}-interruption limit</strong>. Incoming phone calls stay reachable — answer if needed and immediately tap <strong>Re-enter Locked Exam Mode</strong> when back. On Android browsers, enable Android <strong>App Pinning</strong> for OS-level button pinning.
+                </p>
               </div>
 
               <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-navy-200 p-4 text-sm text-navy-700 dark:border-navy-700 dark:text-navy-200">
@@ -737,17 +939,36 @@ export const ExaminationPage: React.FC = () => {
     );
   }
 
+  const getLockdownInterruptionMessage = (reason: LockdownReason) => {
+    switch (reason) {
+      case 'fullscreen_exit':
+        return 'Fullscreen immersive exam mode was exited (system navigation bar or screen unlock).';
+      case 'tab_switch':
+        return 'You navigated away from the exam screen or locked the display.';
+      case 'window_blur':
+        return 'Focus left the locked exam window (notification drawer, pop-up overlay, or incoming call).';
+      case 'blocked_shortcut':
+        return 'Blocked copy, print, or developer shortcut attempt was intercepted.';
+      case 'back_button':
+      default:
+        return 'Hardware/browser back navigation was blocked during your assessment.';
+    }
+  };
+
   return (
-    <div className="min-h-screen min-h-[100dvh] bg-[#fafbfc] dark:bg-navy-950 bg-spatial-grid flex flex-col text-navy-900 dark:text-navy-50">
+    <div
+      ref={examContainerRef}
+      className="exam-lockdown-active min-h-screen min-h-[100dvh] bg-[#fafbfc] dark:bg-navy-950 bg-spatial-grid flex flex-col text-navy-900 dark:text-navy-50 relative"
+    >
       {/* 3D Floating Glass HUD Header */}
       <header className="sticky top-0 z-30 bg-white/85 dark:bg-navy-900/85 backdrop-blur-xl border-b border-navy-200/80 dark:border-navy-800 shadow-[0_1px_0_0_rgba(255,255,255,0.8),0_8px_24px_-6px_rgba(15,23,42,0.05)] px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4 sm:py-3">
         <div className="max-w-5xl mx-auto flex min-w-0 items-center justify-between gap-2 sm:gap-4">
           <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2">
               <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-lg bg-gradient-to-b from-brand-50 to-brand-100/80 text-brand-700 dark:from-brand-950 dark:to-brand-900/60 dark:text-brand-300 border border-brand-200/90 dark:border-brand-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]">
                 {session.room_code}
               </span>
-              <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-navy-950 dark:text-white truncate max-w-[10rem] sm:max-w-md">
+              <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-navy-950 dark:text-white truncate max-w-[9rem] sm:max-w-md">
                 Assessment Arena
               </h2>
             </div>
@@ -755,10 +976,41 @@ export const ExaminationPage: React.FC = () => {
               <span className="truncate max-w-48 font-medium">{participant.student_name}</span>
               <span>•</span>
               <span className="capitalize">{session.mode.replace('_', ' ')}</span>
+              {isWakeLockActive && (
+                <>
+                  <span>•</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Screen Awake Locked</span>
+                </>
+              )}
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            {/* Lockdown Pill / Quick Re-lock Button */}
+            <button
+              type="button"
+              onClick={() => void requestExamFullscreen(examContainerRef.current)}
+              title={isLockdownFullscreen ? 'Locked Fullscreen Mode Active' : 'Tap to re-enter Locked Fullscreen Mode'}
+              aria-label={isLockdownFullscreen ? 'Locked Fullscreen Mode Active' : 'Re-enter Locked Fullscreen Mode'}
+              className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 min-h-11 rounded-xl text-xs font-semibold border transition-colors ${
+                isLockdownFullscreen
+                  ? 'bg-emerald-50/90 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-300 hover:bg-amber-100'
+              }`}
+            >
+              {isLockdownFullscreen ? (
+                <>
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Locked</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Re-Lock</span>
+                </>
+              )}
+            </button>
+
             {/* Autosave Status Pill */}
             <div className="hidden sm:flex items-center gap-1.5 text-xs">
               {autosaveIndicator === 'saved' ? (
@@ -769,7 +1021,7 @@ export const ExaminationPage: React.FC = () => {
               ) : autosaveIndicator === 'error' ? (
                 <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 text-amber-700 dark:text-amber-400 font-semibold">
                   <AlertCircle className="h-3.5 w-3.5" />
-                  Save pending — will retry on submit
+                  Save pending
                 </span>
               ) : (
                 <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-brand-50 dark:bg-brand-950/50 border border-brand-200 text-brand-700 dark:text-brand-400 font-semibold">
@@ -781,16 +1033,19 @@ export const ExaminationPage: React.FC = () => {
 
             {/* 3D Tactile Countdown Display */}
             <div
+              data-testid="exam-timer"
               className={`flex min-h-11 items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl font-mono font-extrabold text-xs sm:text-sm border shadow-keycap dark:shadow-keycap-dark ${
-                timeLeftSeconds <= 60
+                !hasTimeLimit
+                  ? 'bg-white dark:bg-navy-800 text-navy-700 dark:text-navy-200 border-navy-200/90 dark:border-navy-700'
+                  : timeLeftSeconds <= 60
                   ? 'bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 border-red-300 animate-pulse'
                   : timeLeftSeconds <= 300
                   ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-300'
                   : 'bg-white dark:bg-navy-800 text-navy-900 dark:text-navy-100 border-navy-200/90 dark:border-navy-700'
               }`}
             >
-              <Clock className="h-4 w-4 text-brand-600 dark:text-brand-400" />
-              <span>{formatTimer(timeLeftSeconds)}</span>
+              <Clock className="h-4 w-4 text-brand-600 dark:text-brand-400 shrink-0" />
+              <span>{hasTimeLimit ? formatTimer(timeLeftSeconds) : 'Untimed'}</span>
             </div>
 
             <Button
@@ -804,6 +1059,106 @@ export const ExaminationPage: React.FC = () => {
           </div>
         </div>
       </header>
+
+      {/* Low-Time Auto-Submit Warning Banner (Final 60s) */}
+      {hasTimeLimit && timeLeftSeconds > 0 && timeLeftSeconds <= 60 && !autoSubmitError && (
+        <div
+          role="alert"
+          className="bg-red-600 text-white text-xs sm:text-sm font-bold py-2.5 px-4 text-center flex items-center justify-center gap-2 shadow-sm animate-pulse"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>
+            Final Warning: {timeLeftSeconds}s remaining — your assessment will automatically submit at 00:00!
+          </span>
+        </div>
+      )}
+
+      {/* Time-Over Auto-Submitting / Error Recovery Banner */}
+      {(autoSubmitReason || autoSubmitError) && (
+        <div
+          role="alert"
+          className={`${
+            autoSubmitError ? 'bg-red-700' : 'bg-amber-600'
+          } text-white text-xs sm:text-sm font-bold py-3 px-4 flex flex-wrap items-center justify-center gap-3 shadow-md`}
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>
+            {autoSubmitError
+              ? `Auto-submit warning: ${autoSubmitError}`
+              : 'Time expired — automatically submitting and grading your assessment...'}
+          </span>
+          {autoSubmitError && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleAutoSubmit(autoSubmitReason || 'time_expired')}
+              isLoading={isSubmitting}
+            >
+              Retry Auto-Submit
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Session Paused by Instructor Banner */}
+      {session.status === 'paused' && (
+        <div
+          role="status"
+          className="bg-amber-500 text-navy-950 text-xs sm:text-sm font-bold py-2 px-4 text-center flex items-center justify-center gap-2 shadow-sm"
+        >
+          <Hourglass className="h-4 w-4 shrink-0" />
+          <span>Session paused by your instructor. Wait here — your answers remain saved.</span>
+        </div>
+      )}
+
+      {/* Lockdown Interruption Shield Overlay */}
+      {lockdownShieldReason && !isSubmitting && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Exam Lockdown Interruption Warning"
+          className="fixed inset-0 z-50 bg-navy-950/95 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div className="max-w-md w-full rounded-3xl border border-amber-400/40 bg-navy-900 p-6 sm:p-7 text-center text-white shadow-2xl space-y-5">
+            <div className="mx-auto h-16 w-16 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300">
+              <ShieldAlert className="h-9 w-9" />
+            </div>
+
+            <div className="space-y-2">
+              <Badge variant="warning">
+                LOCKDOWN WARNING {lockdownViolations} OF {MAX_LOCKDOWN_VIOLATIONS}
+              </Badge>
+              <h2 className="text-xl font-black tracking-tight text-white">
+                Exam Screen Interrupted
+              </h2>
+              <p className="text-sm text-navy-200 leading-relaxed">
+                {getLockdownInterruptionMessage(lockdownShieldReason)}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-navy-950/80 border border-navy-800 p-3.5 text-left text-xs text-navy-300 flex items-start gap-2.5">
+              <PhoneIncoming className="h-4 w-4 text-teal-400 shrink-0 mt-0.5" />
+              <span>
+                Answering an urgent call? Return immediately and tap below to lock fullscreen again. Reaching{' '}
+                <strong className="text-white">{MAX_LOCKDOWN_VIOLATIONS} interruptions</strong> automatically submits your paper.
+              </span>
+            </div>
+
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              leftIcon={<Maximize2 className="h-4 w-4" />}
+              onClick={() => {
+                void requestExamFullscreen(examContainerRef.current);
+                setLockdownShieldReason(null);
+              }}
+            >
+              Re-enter Locked Exam Mode
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Teacher-Paced Locked Banner */}
       {isTeacherPaced && (

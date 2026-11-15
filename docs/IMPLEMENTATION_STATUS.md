@@ -1,8 +1,17 @@
 # QuizSphere — Implementation Status
 
-*Last Updated: 2026-10-15*
+*Last Updated: 2026-11-14*
 
-## Latest Fix — Student Exam Start RPC
+## Latest Fix — Authoritative Exam Timer, Auto-Submit Warning & Mobile Exam Lockdown
+- Added migration [`20261114000021_fix_exam_timer_and_auto_submit.sql`](../supabase/migrations/20261114000021_fix_exam_timer_and_auto_submit.sql) to fix zero-minute/untimed `join_live_session` and `start_student_assessment` countdowns (`time_limit_minutes <= 0` no longer collapses to immediate `0`s expiration; `has_time_limit` distinguishes timed from untimed papers) and updated `submit_attempt` to grade `'timed_out'` attempts alongside `'in_progress'` attempts instead of throwing when autosave and deadline races coincide.
+- Updated [`sessionService.ts`](../src/services/sessionService.ts) so starting a waiting session (`waiting -> active`) resets session expiry to preserve full waiting-room duration for students, and so preflight/start timing falls back cleanly to room expiry when needed.
+- Overhauled [`ExaminationPage.tsx`](../src/pages/student/ExaminationPage.tsx) to track wall-clock deadlines (`visibilitychange` / `focus` / `pageshow` resync across mobile sleep and tab throttling), display a final-60-second countdown warning, automatically submit with a persistent auto-submission notice (time expired, session ended, or lockdown interruption limit exceeded) without failing silently, and poll room termination across all modes.
+- Added [`examLockdown.ts`](../src/lib/examLockdown.ts) + `.exam-lockdown-active` rules in [`index.css`](../src/index.css) to enforce immersive Fullscreen (`navigationUI: 'hide'`), Screen Wake Lock, overscroll/pull-to-refresh disable, clipboard/context-menu/shortcut blocking, hardware-back interception, an Interruption Shield overlay with 3-strike auto-submit and incoming-call resume guidance, plus optional `window.AndroidExamBridge.startLockTask()` / `stopLockTask()` native Android WebView APK hooks. (Pure web browsers/PWAs cannot override the Android hardware Power button or completely block the OS Notification Shade without Android App Pinning or a native Device Owner / `LockTaskMode` wrapper.)
+- Removed the center-hero creator badge from [`LandingPage.tsx`](../src/pages/landing/LandingPage.tsx) while preserving footer credit in [`Footer.tsx`](../src/components/layout/Footer.tsx).
+- **Important Deployment Note:** Migration `20261114000021_fix_exam_timer_and_auto_submit.sql` is stored in `supabase/migrations/` and must be applied to the hosted Supabase database before relying on the updated server RPCs in production.
+- **Verification:** `npm run build` (`tsc -b && vite build`) passes cleanly; `tests/unit/examTimerAndLockdown.test.tsx` (5/5) and `tests/unit/sessionEngine.test.ts` (8/8) pass (127/132 total passing across all 16 files, with 5 pre-existing mock/fixture failures in `endToEndFlows`, `gradingAndAnalytics`, `quizValidation`, and `securityAudit`).
+
+## Previous Milestone — Student Exam Start RPC
 - Added migration `20261015000016_student_assessment_start_rpc.sql` to resolve the missing `public.start_student_assessment(p_attempt_id, p_participant_id)` RPC. It starts an approved student's exam timer once on the server, preserves the same start time on rejoin, enforces active-session/participant checks, and returns remaining time bounded by the session deadline.
 - Updated `join_live_session` in that migration to return the assessment details required by the student preflight screen and the server-calculated remaining time on refresh.
 - The migration is in the repository and has not been applied to the hosted Supabase database. Apply pending migrations, then reload the PostgREST schema cache if it does not refresh automatically.

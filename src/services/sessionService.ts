@@ -12,7 +12,6 @@ import {
   StudentAssessmentHistoryItem,
 } from '../types';
 import { quizService } from './quizService';
-import { deterministicShuffle } from '../lib/deterministicShuffle';
 
 export interface JoinSessionResponse {
   session: LiveSession;
@@ -26,10 +25,17 @@ export interface JoinSessionResponse {
     topic?: string;
     difficulty: 'easy' | 'medium' | 'hard';
     timeLimitMinutes: number;
+    hasTimeLimit: boolean;
     allowPreviousEditing: boolean;
   };
   hasStarted: boolean;
   remainingSeconds: number;
+}
+
+export interface StartAssessmentResult {
+  remainingSeconds: number;
+  hasTimeLimit: boolean;
+  timeLimitMinutes: number;
 }
 
 export interface StudentAnswerPayload {
@@ -297,31 +303,13 @@ export const sessionService = {
       };
     });
 
-    let questions = ((qData as unknown as Question[]) || []).map((q) => ({
+    const questions = ((qData as unknown as Question[]) || []).map((q) => ({
       ...q,
       options: q.options?.map((opt) => ({
         ...opt,
         is_correct: undefined, // Shielded
       })),
     }));
-
-    const shuffleQuestions = raw.shuffle_questions === true;
-    const shuffleOptions = raw.shuffle_options === true;
-    if (shuffleOptions) {
-      questions = questions.map((question) => ({
-        ...question,
-        options: question.options
-          ? deterministicShuffle(question.options, `${attemptId}:${question.id}:options`)
-          : question.options,
-      }));
-    }
-    if (shuffleQuestions) {
-      // Teacher-paced delivery shares one order so the teacher's question
-      // pointer matches the room. Student-paced/practice attempts get their
-      // own stable sequence keyed by the unique attempt ID.
-      const questionOrderSeed = raw.mode === 'teacher_paced' ? sessionId : attemptId;
-      questions = deterministicShuffle(questions, `${questionOrderSeed}:questions`);
-    }
 
     return {
       session: {
@@ -356,23 +344,83 @@ export const sessionService = {
       },
       questions,
       savedAnswers,
-      assessment: {
-        title: String(raw.quiz_title || 'Assessment'),
-        description: (raw.quiz_description as string | null) ?? undefined,
-        topic: (raw.quiz_topic as string | null) ?? undefined,
-        difficulty: (raw.quiz_difficulty as 'easy' | 'medium' | 'hard') || 'medium',
-        timeLimitMinutes: Number(raw.time_limit_minutes) || 20,
-        allowPreviousEditing: policy.allow_previous_editing !== false,
-      },
+      assessment: (() => {
+        const rawExpiresAt = raw.expires_at as string | null | undefined;
+        const expiresRemaining = rawExpiresAt
+          ? Math.max(0, Math.floor((new Date(rawExpiresAt).getTime() - Date.now()) / 1000))
+          : null;
+        const rawLimit =
+          raw.time_limit_minutes !== undefined && raw.time_limit_minutes !== null
+            ? Number(raw.time_limit_minutes)
+            : null;
+        let timeLimitMinutes =
+          rawLimit !== null && Number.isFinite(rawLimit) && rawLimit > 0
+            ? Math.round(rawLimit)
+            : expiresRemaining !== null && expiresRemaining > 0
+              ? Math.max(1, Math.ceil(expiresRemaining / 60))
+              : rawLimit === null && rawExpiresAt === undefined
+                ? 20
+                : 0;
+        let hasTimeLimit =
+          typeof raw.has_time_limit === 'boolean'
+            ? raw.has_time_limit
+            : timeLimitMinutes > 0 || (expiresRemaining !== null && expiresRemaining > 0);
+        if (typeof raw.has_time_limit !== 'boolean' && rawLimit === 0 && expiresRemaining !== null && expiresRemaining > 0) {
+          timeLimitMinutes = Math.max(1, Math.ceil(expiresRemaining / 60));
+          hasTimeLimit = true;
+        }
+        return {
+          title: String(raw.quiz_title || 'Assessment'),
+          description: (raw.quiz_description as string | null) ?? undefined,
+          topic: (raw.quiz_topic as string | null) ?? undefined,
+          difficulty: (raw.quiz_difficulty as 'easy' | 'medium' | 'hard') || 'medium',
+          timeLimitMinutes,
+          hasTimeLimit,
+          allowPreviousEditing: policy.allow_previous_editing !== false,
+        };
+      })(),
       hasStarted: Boolean(raw.has_started),
-      remainingSeconds: Number.isFinite(Number(raw.remaining_seconds))
-        ? Math.max(0, Number(raw.remaining_seconds))
-        : 0,
+      remainingSeconds: (() => {
+        const rawExpiresAt = raw.expires_at as string | null | undefined;
+        const expiresRemaining = rawExpiresAt
+          ? Math.max(0, Math.floor((new Date(rawExpiresAt).getTime() - Date.now()) / 1000))
+          : null;
+        const rawLimit =
+          raw.time_limit_minutes !== undefined && raw.time_limit_minutes !== null
+            ? Number(raw.time_limit_minutes)
+            : null;
+        const explicitRemaining =
+          raw.remaining_seconds !== undefined &&
+          raw.remaining_seconds !== null &&
+          Number.isFinite(Number(raw.remaining_seconds))
+            ? Math.max(0, Math.floor(Number(raw.remaining_seconds)))
+            : null;
+
+        if (typeof raw.has_time_limit === 'boolean') {
+          return raw.has_time_limit ? (explicitRemaining ?? expiresRemaining ?? 0) : 0;
+        }
+        if (rawLimit === 0 && expiresRemaining !== null && expiresRemaining > 0) {
+          return expiresRemaining;
+        }
+        if (explicitRemaining !== null) {
+          return explicitRemaining;
+        }
+        if (expiresRemaining !== null) {
+          return expiresRemaining;
+        }
+        const effectiveMinutes =
+          rawLimit !== null && Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : rawLimit === null ? 20 : 0;
+        return effectiveMinutes * 60;
+      })(),
     };
   },
 
   /** Starts the student's timed assessment once, after acknowledgment. */
-  async startStudentAssessment(attemptId: string, participantId: string): Promise<number> {
+  async startStudentAssessment(
+    attemptId: string,
+    participantId: string,
+    fallback?: { timeLimitMinutes?: number; expiresAt?: string }
+  ): Promise<StartAssessmentResult> {
     if (!isSupabaseConfigured) {
       throw new Error('Supabase client is not configured.');
     }
@@ -384,7 +432,47 @@ export const sessionService = {
       throw new Error(error?.message || 'Could not start this assessment. Please try again.');
     }
     const raw = data as Record<string, unknown>;
-    return Math.max(0, Number(raw.remaining_seconds) || 0);
+    const rawRemaining =
+      raw.remaining_seconds !== undefined &&
+      raw.remaining_seconds !== null &&
+      Number.isFinite(Number(raw.remaining_seconds))
+        ? Math.max(0, Math.floor(Number(raw.remaining_seconds)))
+        : 0;
+
+    if (typeof raw.has_time_limit === 'boolean') {
+      return {
+        remainingSeconds: raw.has_time_limit ? rawRemaining : 0,
+        hasTimeLimit: raw.has_time_limit,
+        timeLimitMinutes: Math.max(0, Number(raw.time_limit_minutes) || 0),
+      };
+    }
+
+    const fallbackExpiresRemaining = fallback?.expiresAt
+      ? Math.max(0, Math.floor((new Date(fallback.expiresAt).getTime() - Date.now()) / 1000))
+      : null;
+    if (rawRemaining > 0) {
+      const minutes = Math.max(1, Number(fallback?.timeLimitMinutes) || Math.ceil(rawRemaining / 60));
+      return { remainingSeconds: rawRemaining, hasTimeLimit: true, timeLimitMinutes: minutes };
+    }
+    if (fallbackExpiresRemaining !== null && fallbackExpiresRemaining > 0) {
+      return {
+        remainingSeconds: fallbackExpiresRemaining,
+        hasTimeLimit: true,
+        timeLimitMinutes: Math.max(1, Math.ceil(fallbackExpiresRemaining / 60)),
+      };
+    }
+    if (fallback?.timeLimitMinutes && fallback.timeLimitMinutes > 0) {
+      return {
+        remainingSeconds: fallback.timeLimitMinutes * 60,
+        hasTimeLimit: true,
+        timeLimitMinutes: fallback.timeLimitMinutes,
+      };
+    }
+    return {
+      remainingSeconds: 0,
+      hasTimeLimit: false,
+      timeLimitMinutes: 0,
+    };
   },
 
   /**
@@ -692,12 +780,28 @@ export const sessionService = {
       throw new Error('Supabase client is not configured.');
     }
 
+    const existing = status === 'active' ? await this.getSessionById(sessionId) : null;
+    let nextExpiresAt: string | undefined;
+    if (
+      existing &&
+      existing.status === 'waiting' &&
+      existing.expires_at &&
+      existing.created_at
+    ) {
+      const durationMs =
+        new Date(existing.expires_at).getTime() - new Date(existing.created_at).getTime();
+      if (durationMs > 0) {
+        nextExpiresAt = new Date(Date.now() + durationMs).toISOString();
+      }
+    }
+
     const { error } = await supabase
       .from('live_sessions')
       .update({
         status,
         started_at: status === 'active' ? new Date().toISOString() : undefined,
         ended_at: status === 'completed' ? new Date().toISOString() : undefined,
+        ...(nextExpiresAt ? { expires_at: nextExpiresAt } : {}),
       })
       .eq('id', sessionId);
 

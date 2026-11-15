@@ -13,7 +13,6 @@ import {
   Layers,
   Lock,
   Radio,
-  HeartPulse,
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { Card, CardContent } from '../../components/common/Card';
@@ -109,24 +108,6 @@ export const LandingPage: React.FC = () => {
               </Link>
             </div>
 
-            {/* 3D Creator Signature Badge */}
-            <div className="pt-3 flex justify-center">
-              <div className="inline-flex flex-wrap items-center justify-center gap-2.5 px-4 py-2 rounded-2xl bg-gradient-to-b from-white to-navy-50/90 dark:from-navy-900 dark:to-navy-950 border border-navy-200/80 dark:border-navy-800 shadow-3d-sm text-xs">
-                <span className="h-6 w-6 rounded-lg bg-brand-50 dark:bg-brand-950/80 border border-brand-200/80 dark:border-brand-800 flex items-center justify-center text-brand-600 dark:text-brand-400 shrink-0">
-                  <HeartPulse className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-navy-500 dark:text-navy-400 font-medium">
-                  Created by{' '}
-                  <strong className="font-extrabold text-navy-950 dark:text-white">
-                    Muhammad Salman
-                  </strong>
-                </span>
-                <span className="hidden sm:inline text-navy-300 dark:text-navy-700">•</span>
-                <span className="font-semibold text-brand-700 dark:text-brand-300">
-                  BS Cardiology Technology, KMU IHS Swabi
-                </span>
-              </div>
-            </div>
           </div>
 
           {/* 3D Spatial Interactive Classroom Preview Stage */}
