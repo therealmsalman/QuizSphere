@@ -301,12 +301,36 @@
   display: none;
 }
 
+html.exam-lockdown-active,
+body.exam-lockdown-active {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .exam-lockdown-active {
   overscroll-behavior: none;
-  -webkit-overflow-scrolling: auto;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+.exam-lockdown-active:fullscreen,
+.exam-lockdown-active:-webkit-full-screen {
+  width: 100%;
+  height: 100%;
+  max-height: 100vh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+.exam-scroll-region {
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  scrollbar-gutter: stable;
 }
 
 .exam-lockdown-active input,

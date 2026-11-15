@@ -311,4 +311,158 @@ describe('Landing Page Cleanup & Exam Timer / Lockdown Suite', () => {
     expect(parsed.data?.questions?.map((q) => q.prompt)).toEqual(['Q1 prompt', 'Q2 prompt']);
     expect(parsed.data?.questions?.[0]?.options?.map((o) => o.option_text)).toEqual(['Alpha', 'Beta']);
   });
+
+  it('keeps Next Question docked and scrolls MCQ statements inside a dedicated vertical scroll region', async () => {
+    vi.spyOn(sessionService, 'getSessionById').mockResolvedValue(makeJoinState().session);
+
+    const longStatement = Array.from({ length: 12 }, (_, idx) =>
+      `Paragraph ${idx + 1}: Extensive clinical cardiology stem describing hemodynamic pressures, valvular gradient changes, and ECG findings across multiple leads.`
+    ).join('\n\n');
+
+    await act(async () => {
+      renderExamWithState(
+        makeJoinState({
+          hasStarted: true,
+          remainingSeconds: 300,
+          questions: [
+            {
+              id: 'q-long-1',
+              quiz_id: 'quiz-1',
+              order_index: 0,
+              type: 'clinical_case',
+              clinical_scenario: longStatement,
+              prompt: `${longStatement}\n\nWhich definitive diagnosis fits best?`,
+              marks: 2,
+              negative_marks: 0,
+              allow_partial_credit: false,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+              options: [
+                { id: 'opt-1', question_id: 'q-long-1', order_index: 0, option_text: 'Severe aortic stenosis with concentric hypertrophy' },
+                { id: 'opt-2', question_id: 'q-long-1', order_index: 1, option_text: 'Acute mitral regurgitation with papillary rupture' },
+              ],
+            },
+            {
+              id: 'q-2',
+              quiz_id: 'quiz-1',
+              order_index: 1,
+              type: 'single_choice',
+              prompt: 'Second Question Prompt',
+              marks: 2,
+              negative_marks: 0,
+              allow_partial_credit: false,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+              options: [
+                { id: 'opt-3', question_id: 'q-2', order_index: 0, option_text: 'Option X' },
+                { id: 'opt-4', question_id: 'q-2', order_index: 1, option_text: 'Option Y' },
+              ],
+            },
+          ],
+        })
+      );
+    });
+
+    const scrollRegion = screen.getByTestId('exam-scroll-region');
+    const bottomNav = screen.getByTestId('exam-bottom-nav');
+
+    expect(scrollRegion).toHaveClass('exam-scroll-region', 'flex-1', 'min-h-0');
+    expect(scrollRegion.contains(bottomNav)).toBe(false);
+
+    scrollRegion.scrollTop = 420;
+    const nextButton = screen.getByRole('button', { name: /next question/i });
+    expect(bottomNav.contains(nextButton)).toBe(true);
+
+    fireEvent.click(nextButton);
+
+    expect(screen.getByRole('heading', { name: /Second Question Prompt/i })).toBeInTheDocument();
+    expect(scrollRegion.scrollTop).toBe(0);
+    expect(screen.getByRole('button', { name: /review & submit/i })).toBeInTheDocument();
+  });
+
+  it('opens the responsive vertical question drawer, navigates questions, and enforces allowPreviousEditing restrictions', async () => {
+    vi.spyOn(sessionService, 'getSessionById').mockResolvedValue(makeJoinState().session);
+
+    await act(async () => {
+      renderExamWithState(
+        makeJoinState({
+          hasStarted: true,
+          remainingSeconds: 300,
+          assessment: {
+            title: 'Strict Forward Exam',
+            difficulty: 'medium',
+            timeLimitMinutes: 10,
+            hasTimeLimit: true,
+            allowPreviousEditing: false,
+          },
+          questions: [
+            {
+              id: 'q-d1',
+              quiz_id: 'quiz-1',
+              order_index: 0,
+              type: 'single_choice',
+              prompt: 'Drawer Question One',
+              marks: 1,
+              negative_marks: 0,
+              allow_partial_credit: false,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+              options: [
+                { id: 'od-1', question_id: 'q-d1', order_index: 0, option_text: 'A1' },
+              ],
+            },
+            {
+              id: 'q-d2',
+              quiz_id: 'quiz-1',
+              order_index: 1,
+              type: 'single_choice',
+              prompt: 'Drawer Question Two',
+              marks: 1,
+              negative_marks: 0,
+              allow_partial_credit: false,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+              options: [
+                { id: 'od-2', question_id: 'q-d2', order_index: 0, option_text: 'B1' },
+              ],
+            },
+            {
+              id: 'q-d3',
+              quiz_id: 'quiz-1',
+              order_index: 2,
+              type: 'single_choice',
+              prompt: 'Drawer Question Three',
+              marks: 1,
+              negative_marks: 0,
+              allow_partial_credit: false,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+              options: [
+                { id: 'od-3', question_id: 'q-d3', order_index: 0, option_text: 'C1' },
+              ],
+            },
+          ],
+        })
+      );
+    });
+
+    fireEvent.click(screen.getByTestId('open-question-drawer-button'));
+    expect(screen.getByTestId('vertical-question-drawer')).toBeInTheDocument();
+
+    const drawerList = screen.getByTestId('question-drawer-list');
+    expect(drawerList).toHaveClass('exam-scroll-region', 'flex-1', 'min-h-0');
+
+    // Jump forward to Question 3 via drawer
+    fireEvent.click(screen.getByRole('button', { name: /3\s*Drawer Question Three/i }));
+    expect(screen.queryByTestId('vertical-question-drawer')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Drawer Question Three/i })).toBeInTheDocument();
+
+    // Reopen drawer: Question 1 must be disabled/locked because allowPreviousEditing is false
+    fireEvent.click(screen.getByTestId('open-question-drawer-button'));
+    expect(screen.getByRole('button', { name: /1\s*Drawer Question One/i })).toBeDisabled();
+
+    // Pressing Escape closes the drawer cleanly
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('vertical-question-drawer')).not.toBeInTheDocument();
+  });
 });

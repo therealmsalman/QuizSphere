@@ -2,7 +2,12 @@
 
 *Last Updated: 2026-11-15*
 
-## Latest Fix — `unique_participant_session_attempt` & Attempt Re-entry Resolution
+## Latest Fix — Long MCQ Vertical Scrolling, Always-Visible Next Question & Responsive Vertical Question Drawer
+- Bounded the active exam shell in [`ExaminationPage.tsx`](../src/pages/student/ExaminationPage.tsx) (`h-screen h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col`) with explicit `.exam-scroll-region` and `:fullscreen` scrolling rules in [`index.css`](../src/index.css) (`overflow-y: auto`, `-webkit-overflow-scrolling: touch`, `overscroll-behavior-y: contain`, `touch-action: pan-y`) so long clinical vignettes, MCQ prompts, and choice lists scroll smoothly on both mobile touchscreens and laptop trackpads/wheels even while Immersive Fullscreen lockdown is active.
+- Docked **Previous**, the **Vertical Question Drawer** trigger (`1 / N`), and **Next Question** / **Review & Submit** into a persistent bottom action footer (`shrink-0`, `safe-area-bottom`) outside the scroll viewport so **Next Question** never disappears below long MCQ statements, and reset question scroll top cleanly whenever changing questions.
+- Added the responsive **Vertical Question Drawer** inside [`ExaminationPage.tsx`](../src/pages/student/ExaminationPage.tsx) (vertically scrollable bottom-sheet drawer on mobile `< sm` and full-height right-side vertical drawer on laptop `>= sm`) displaying Answered / Unanswered / Flagged states while respecting `allowPreviousEditing` and `teacher_paced` navigation rules.
+
+## Previous Fix — `unique_participant_session_attempt` & Attempt Re-entry Resolution
 - Added migration [`20261115000022_fix_attempt_number_and_join_reentry.sql`](../supabase/migrations/20261115000022_fix_attempt_number_and_join_reentry.sql) updating `public.join_live_session` to lock the participant row during join, compute `attempt_number = max(attempt_number) + 1` whenever retakes are allowed by `quizzes.attempt_limit`, guard concurrent double-taps with `ON CONFLICT ON CONSTRAINT unique_participant_session_attempt DO NOTHING`, and raise a readable attempt-limit message instead of a raw constraint error when max attempts are reached.
 - Updated [`sessionService.ts`](../src/services/sessionService.ts) to scope guest `sessionStorage` join tokens by room code and student name and read returned `attempt_number`, and added a double-submit guard in [`StudentJoinPage.tsx`](../src/pages/student/StudentJoinPage.tsx).
 - **Important Deployment Note:** Apply migration `20261115000022_fix_attempt_number_and_join_reentry.sql` in the Supabase SQL Editor (alongside `20261114000021_fix_exam_timer_and_auto_submit.sql` if not yet applied) so live database joins use the updated RPC.

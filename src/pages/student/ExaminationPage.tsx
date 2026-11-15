@@ -19,6 +19,8 @@ import {
   ShieldAlert,
   Maximize2,
   PhoneIncoming,
+  ListOrdered,
+  X,
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { Card, CardContent } from '../../components/common/Card';
@@ -120,14 +122,16 @@ export const ExaminationPage: React.FC = () => {
   const [autosaveIndicator, setAutosaveIndicator] = useState<'saved' | 'saving' | 'error'>('saved');
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
   const [isLeaveExamModalOpen, setIsLeaveExamModalOpen] = useState(false);
+  const [isQuestionDrawerOpen, setIsQuestionDrawerOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionResult, setSubmissionResult] = useState<Result | null>(null);
   const [releasedReview, setReleasedReview] = useState<ReleasedAttemptReview | null>(null);
   const [autoSubmitReason, setAutoSubmitReason] = useState<AutoSubmitReason | null>(null);
   const [autoSubmitError, setAutoSubmitError] = useState<string | null>(null);
 
-  // Exam Lockdown State
+  // Exam Lockdown & Scroll State
   const examContainerRef = useRef<HTMLDivElement>(null);
+  const examScrollRef = useRef<HTMLDivElement>(null);
   const [isLockdownFullscreen, setIsLockdownFullscreen] = useState<boolean>(() => isFullscreenActive());
   const [isWakeLockActive, setIsWakeLockActive] = useState<boolean>(false);
   const [lockdownViolations, setLockdownViolations] = useState<number>(0);
@@ -135,7 +139,22 @@ export const ExaminationPage: React.FC = () => {
 
   useEffect(() => {
     sessionStorage.setItem(questionPositionKey, String(currentIndex));
+    if (examScrollRef.current) {
+      examScrollRef.current.scrollTop = 0;
+    }
   }, [currentIndex, questionPositionKey]);
+
+  useEffect(() => {
+    if (!isQuestionDrawerOpen) return;
+    const handleDrawerKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setIsQuestionDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleDrawerKeyDown);
+    return () => window.removeEventListener('keydown', handleDrawerKeyDown);
+  }, [isQuestionDrawerOpen]);
 
   const autosaveDebounceRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const queuedAnswerPayloadsRef = useRef<Map<string, StudentAnswerPayload>>(new Map());
@@ -264,6 +283,7 @@ export const ExaminationPage: React.FC = () => {
       setAutoSubmitReason(reason);
       setAutoSubmitError(null);
       setIsSubmitModalOpen(false);
+      setIsQuestionDrawerOpen(false);
       setLockdownShieldReason(null);
 
       try {
@@ -584,14 +604,19 @@ export const ExaminationPage: React.FC = () => {
   const allowPreviousEditing = joinState.assessment.allowPreviousEditing;
   const goToQuestion = (index: number) => {
     const boundedIndex = Math.max(0, Math.min(index, questions.length - 1));
+    if (isTeacherPaced || (!allowPreviousEditing && boundedIndex < currentIndex)) return;
     sessionStorage.setItem(questionPositionKey, String(boundedIndex));
     setCurrentIndex(boundedIndex);
+    if (examScrollRef.current) {
+      examScrollRef.current.scrollTop = 0;
+    }
   };
   const answeredCount = Object.keys(selectedAnswers).filter((k) => {
     const val = selectedAnswers[k];
     return Array.isArray(val) ? val.length > 0 : Boolean(val);
   }).length;
   const unansweredCount = questions.length - answeredCount;
+  const flaggedCount = Object.values(flaggedQuestions).filter(Boolean).length;
 
   // 4. WAITING ROOM VIEW: If session is waiting or participant pending approval
   if (session.status === 'waiting' || !participant.is_approved) {
@@ -958,10 +983,10 @@ export const ExaminationPage: React.FC = () => {
   return (
     <div
       ref={examContainerRef}
-      className="exam-lockdown-active min-h-screen min-h-[100dvh] bg-[#fafbfc] dark:bg-navy-950 bg-spatial-grid flex flex-col text-navy-900 dark:text-navy-50 relative"
+      className="exam-lockdown-active h-screen h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#fafbfc] dark:bg-navy-950 bg-spatial-grid flex flex-col text-navy-900 dark:text-navy-50 relative"
     >
       {/* 3D Floating Glass HUD Header */}
-      <header className="sticky top-0 z-30 bg-white/85 dark:bg-navy-900/85 backdrop-blur-xl border-b border-navy-200/80 dark:border-navy-800 shadow-[0_1px_0_0_rgba(255,255,255,0.8),0_8px_24px_-6px_rgba(15,23,42,0.05)] px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4 sm:py-3">
+      <header className="shrink-0 z-30 bg-white/85 dark:bg-navy-900/85 backdrop-blur-xl border-b border-navy-200/80 dark:border-navy-800 shadow-[0_1px_0_0_rgba(255,255,255,0.8),0_8px_24px_-6px_rgba(15,23,42,0.05)] px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4 sm:py-3">
         <div className="max-w-5xl mx-auto flex min-w-0 items-center justify-between gap-2 sm:gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-2">
@@ -1060,56 +1085,67 @@ export const ExaminationPage: React.FC = () => {
         </div>
       </header>
 
-      {/* Low-Time Auto-Submit Warning Banner (Final 60s) */}
-      {hasTimeLimit && timeLeftSeconds > 0 && timeLeftSeconds <= 60 && !autoSubmitError && (
-        <div
-          role="alert"
-          className="bg-red-600 text-white text-xs sm:text-sm font-bold py-2.5 px-4 text-center flex items-center justify-center gap-2 shadow-sm animate-pulse"
-        >
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>
-            Final Warning: {timeLeftSeconds}s remaining — your assessment will automatically submit at 00:00!
-          </span>
-        </div>
-      )}
+      {/* Top Warning & Mode Banners */}
+      <div className="shrink-0 z-20">
+        {/* Low-Time Auto-Submit Warning Banner (Final 60s) */}
+        {hasTimeLimit && timeLeftSeconds > 0 && timeLeftSeconds <= 60 && !autoSubmitError && (
+          <div
+            role="alert"
+            className="bg-red-600 text-white text-xs sm:text-sm font-bold py-2.5 px-4 text-center flex items-center justify-center gap-2 shadow-sm animate-pulse"
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>
+              Final Warning: {timeLeftSeconds}s remaining — your assessment will automatically submit at 00:00!
+            </span>
+          </div>
+        )}
 
-      {/* Time-Over Auto-Submitting / Error Recovery Banner */}
-      {(autoSubmitReason || autoSubmitError) && (
-        <div
-          role="alert"
-          className={`${
-            autoSubmitError ? 'bg-red-700' : 'bg-amber-600'
-          } text-white text-xs sm:text-sm font-bold py-3 px-4 flex flex-wrap items-center justify-center gap-3 shadow-md`}
-        >
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>
-            {autoSubmitError
-              ? `Auto-submit warning: ${autoSubmitError}`
-              : 'Time expired — automatically submitting and grading your assessment...'}
-          </span>
-          {autoSubmitError && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => void handleAutoSubmit(autoSubmitReason || 'time_expired')}
-              isLoading={isSubmitting}
-            >
-              Retry Auto-Submit
-            </Button>
-          )}
-        </div>
-      )}
+        {/* Time-Over Auto-Submitting / Error Recovery Banner */}
+        {(autoSubmitReason || autoSubmitError) && (
+          <div
+            role="alert"
+            className={`${
+              autoSubmitError ? 'bg-red-700' : 'bg-amber-600'
+            } text-white text-xs sm:text-sm font-bold py-3 px-4 flex flex-wrap items-center justify-center gap-3 shadow-md`}
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>
+              {autoSubmitError
+                ? `Auto-submit warning: ${autoSubmitError}`
+                : 'Time expired — automatically submitting and grading your assessment...'}
+            </span>
+            {autoSubmitError && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void handleAutoSubmit(autoSubmitReason || 'time_expired')}
+                isLoading={isSubmitting}
+              >
+                Retry Auto-Submit
+              </Button>
+            )}
+          </div>
+        )}
 
-      {/* Session Paused by Instructor Banner */}
-      {session.status === 'paused' && (
-        <div
-          role="status"
-          className="bg-amber-500 text-navy-950 text-xs sm:text-sm font-bold py-2 px-4 text-center flex items-center justify-center gap-2 shadow-sm"
-        >
-          <Hourglass className="h-4 w-4 shrink-0" />
-          <span>Session paused by your instructor. Wait here — your answers remain saved.</span>
-        </div>
-      )}
+        {/* Session Paused by Instructor Banner */}
+        {session.status === 'paused' && (
+          <div
+            role="status"
+            className="bg-amber-500 text-navy-950 text-xs sm:text-sm font-bold py-2 px-4 text-center flex items-center justify-center gap-2 shadow-sm"
+          >
+            <Hourglass className="h-4 w-4 shrink-0" />
+            <span>Session paused by your instructor. Wait here — your answers remain saved.</span>
+          </div>
+        )}
+
+        {/* Teacher-Paced Locked Banner */}
+        {isTeacherPaced && (
+          <div className="bg-gradient-to-r from-brand-600 via-teal-600 to-brand-600 text-white text-xs font-semibold py-2 px-4 text-center flex items-center justify-center gap-2 shadow-sm">
+            <Lock className="h-3.5 w-3.5" />
+            <span>Teacher-Paced Mode Active — Question navigation is controlled synchronously by your instructor.</span>
+          </div>
+        )}
+      </div>
 
       {/* Lockdown Interruption Shield Overlay */}
       {lockdownShieldReason && !isSubmitting && (
@@ -1160,92 +1196,100 @@ export const ExaminationPage: React.FC = () => {
         </div>
       )}
 
-      {/* Teacher-Paced Locked Banner */}
-      {isTeacherPaced && (
-        <div className="bg-gradient-to-r from-brand-600 via-teal-600 to-brand-600 text-white text-xs font-semibold py-2 px-4 text-center flex items-center justify-center gap-2 shadow-sm">
-          <Lock className="h-3.5 w-3.5" />
-          <span>Teacher-Paced Mode Active — Question navigation is controlled synchronously by your instructor.</span>
-        </div>
-      )}
-
-      {/* Main Arena Content */}
-      <main className="flex-1 min-w-0 max-w-4xl w-full mx-auto px-3 py-5 pb-10 sm:p-6 space-y-5 sm:space-y-6">
-        {/* 3D Recessed Progress Bar */}
-        <div className="space-y-2 p-3.5 rounded-2xl card-3d">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-semibold text-navy-600 dark:text-navy-300">
-            <span>
-              Question {currentIndex + 1} of {questions.length}
-            </span>
-            <span className="text-brand-600 dark:text-brand-400">
-              {answeredCount} of {questions.length} Answered ({Math.round((answeredCount / questions.length) * 100)}%)
-            </span>
-          </div>
-          <div className="h-2.5 w-full bg-navy-100 dark:bg-navy-800 rounded-full overflow-hidden shadow-inner p-0.5">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-brand-600 to-teal-400 transition-all duration-300 shadow-[0_0_8px_rgba(20,184,166,0.5)]"
-              style={{ width: `${(answeredCount / questions.length) * 100}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Current Question 3D Stage Card */}
-        <div className="p-1.5 rounded-3xl bg-gradient-to-b from-navy-100/80 to-navy-200/40 dark:from-navy-800/70 dark:to-navy-950 border border-navy-200/80 dark:border-navy-800 shadow-3d-md">
-          <Card className="rounded-[1.25rem]">
-            <CardContent className="p-5 sm:p-8 space-y-5 sm:space-y-6">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-center gap-2.5">
-                  <Badge variant="teal">{currentQ.type.replace('_', ' ')}</Badge>
-                  <span className="text-xs font-bold text-navy-500 dark:text-navy-400">
-                    {currentQ.marks} {currentQ.marks === 1 ? 'Mark' : 'Marks'}
-                  </span>
-                  {currentQ.negative_marks > 0 && (
-                    <span className="text-xs font-semibold text-red-500">
-                      (-{currentQ.negative_marks} on error)
-                    </span>
-                  )}
-                </div>
-
+      {/* Main Arena Content — Dedicated Vertical Scroll Region (Fullscreen, Mobile Touch & Laptop Safe) */}
+      <div
+        ref={examScrollRef}
+        data-testid="exam-scroll-region"
+        tabIndex={-1}
+        className="exam-scroll-region flex-1 min-h-0 focus:outline-none"
+      >
+        <main className="min-w-0 max-w-4xl w-full mx-auto px-3 py-4 pb-8 sm:p-6 space-y-4 sm:space-y-6">
+          {/* 3D Recessed Progress Bar */}
+          <div className="space-y-2 p-3 sm:p-3.5 rounded-2xl card-3d">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-navy-600 dark:text-navy-300">
+              <span>
+                Question {currentIndex + 1} of {questions.length}
+              </span>
+              <div className="flex items-center gap-2 sm:gap-3">
+                <span className="text-brand-600 dark:text-brand-400">
+                  {answeredCount} of {questions.length} Answered ({Math.round((answeredCount / questions.length) * 100)}%)
+                </span>
                 <button
                   type="button"
-                  onClick={() => toggleFlag(currentQ.id)}
-                  className={`btn-3d-outline px-3 py-1.5 rounded-xl border transition-all flex items-center gap-1.5 text-xs font-bold ${
-                    flaggedQuestions[currentQ.id]
-                      ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 text-amber-700 dark:text-amber-300'
-                      : 'border-navy-200 dark:border-navy-700 text-navy-500 hover:text-navy-900 dark:hover:text-white'
-                  }`}
+                  onClick={() => setIsQuestionDrawerOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-900 px-2.5 py-1 text-[11px] font-bold text-navy-700 dark:text-navy-200 hover:border-brand-400 hover:text-brand-600 transition-colors"
                 >
-                  <Flag className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">
-                    {flaggedQuestions[currentQ.id] ? 'Flagged for Review' : 'Flag Question'}
-                  </span>
+                  <ListOrdered className="h-3.5 w-3.5 shrink-0" />
+                  <span>Questions</span>
                 </button>
               </div>
+            </div>
+            <div className="h-2.5 w-full bg-navy-100 dark:bg-navy-800 rounded-full overflow-hidden shadow-inner p-0.5">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-brand-600 to-teal-400 transition-all duration-300 shadow-[0_0_8px_rgba(20,184,166,0.5)]"
+                style={{ width: `${(answeredCount / questions.length) * 100}%` }}
+              />
+            </div>
+          </div>
 
-              {/* Clinical Vignette if applicable */}
-              {currentQ.clinical_scenario && (
-                <div className="p-4 rounded-2xl bg-gradient-to-b from-amber-50 to-amber-50/50 dark:from-amber-950/40 dark:to-amber-950/20 border border-amber-200/90 dark:border-amber-800/80 text-xs sm:text-sm text-navy-900 dark:text-navy-100 shadow-sm">
-                  <strong className="block text-amber-800 dark:text-amber-300 font-bold mb-1 uppercase text-xs tracking-wider">
-                    Clinical Vignette
-                  </strong>
-                  {currentQ.clinical_scenario}
+          {/* Current Question 3D Stage Card */}
+          <div className="p-1.5 rounded-3xl bg-gradient-to-b from-navy-100/80 to-navy-200/40 dark:from-navy-800/70 dark:to-navy-950 border border-navy-200/80 dark:border-navy-800 shadow-3d-md">
+            <Card className="rounded-[1.25rem]">
+              <CardContent className="min-w-0 p-4 sm:p-8 space-y-4 sm:space-y-6">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Badge variant="teal">{currentQ.type.replace('_', ' ')}</Badge>
+                    <span className="text-xs font-bold text-navy-500 dark:text-navy-400">
+                      {currentQ.marks} {currentQ.marks === 1 ? 'Mark' : 'Marks'}
+                    </span>
+                    {currentQ.negative_marks > 0 && (
+                      <span className="text-xs font-semibold text-red-500">
+                        (-{currentQ.negative_marks} on error)
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleFlag(currentQ.id)}
+                    className={`btn-3d-outline shrink-0 px-3 py-1.5 rounded-xl border transition-all flex items-center gap-1.5 text-xs font-bold ${
+                      flaggedQuestions[currentQ.id]
+                        ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 text-amber-700 dark:text-amber-300'
+                        : 'border-navy-200 dark:border-navy-700 text-navy-500 hover:text-navy-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <Flag className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">
+                      {flaggedQuestions[currentQ.id] ? 'Flagged for Review' : 'Flag Question'}
+                    </span>
+                  </button>
                 </div>
-              )}
 
-              {/* Diagnostic Image if applicable */}
-              {currentQ.media_url && (
-                <div className="max-h-72 overflow-hidden rounded-2xl border border-navy-200 dark:border-navy-800 flex justify-center bg-white dark:bg-navy-950 p-2 shadow-inner">
-                  <img
-                    src={currentQ.media_url}
-                    alt="Question Diagram"
-                    className="h-68 object-contain rounded-xl"
-                  />
-                </div>
-              )}
+                {/* Clinical Vignette if applicable */}
+                {currentQ.clinical_scenario && (
+                  <div className="min-w-0 p-4 rounded-2xl bg-gradient-to-b from-amber-50 to-amber-50/50 dark:from-amber-950/40 dark:to-amber-950/20 border border-amber-200/90 dark:border-amber-800/80 text-xs sm:text-sm text-navy-900 dark:text-navy-100 shadow-sm leading-relaxed break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    <strong className="block text-amber-800 dark:text-amber-300 font-bold mb-1 uppercase text-xs tracking-wider">
+                      Clinical Vignette
+                    </strong>
+                    {currentQ.clinical_scenario}
+                  </div>
+                )}
 
-              {/* Question Prompt */}
-              <h3 className="text-lg sm:text-xl font-extrabold tracking-tight text-navy-950 dark:text-white leading-relaxed">
-                {currentQ.prompt}
-              </h3>
+                {/* Diagnostic Image if applicable */}
+                {currentQ.media_url && (
+                  <div className="max-h-72 overflow-hidden rounded-2xl border border-navy-200 dark:border-navy-800 flex justify-center bg-white dark:bg-navy-950 p-2 shadow-inner">
+                    <img
+                      src={currentQ.media_url}
+                      alt="Question Diagram"
+                      className="max-h-64 w-auto object-contain rounded-xl"
+                    />
+                  </div>
+                )}
+
+                {/* Question Prompt */}
+                <h3 className="text-base sm:text-xl font-extrabold tracking-tight text-navy-950 dark:text-white leading-relaxed break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {currentQ.prompt}
+                </h3>
 
               {/* QUESTION RESPONSE INTERFACES — 3D Mechanical Keycap Choices */}
 
@@ -1267,14 +1311,14 @@ export const ExaminationPage: React.FC = () => {
                         type="button"
                         aria-pressed={isSelected}
                         onClick={() => handleSelectOption(currentQ.id, opt.id, isMultiple)}
-                        className={`min-h-14 w-full p-3.5 sm:p-4 text-left rounded-2xl border transition-all duration-200 cursor-pointer flex items-center gap-3.5 touch-manipulation ${
+                        className={`min-h-14 w-full p-3.5 sm:p-4 text-left rounded-2xl border transition-all duration-200 cursor-pointer flex items-start sm:items-center gap-3.5 touch-manipulation ${
                           isSelected
                             ? 'border-brand-500 bg-gradient-to-b from-brand-50/90 to-brand-100/50 dark:from-brand-950/60 dark:to-brand-900/30 text-navy-950 dark:text-white ring-2 ring-brand-500/30 shadow-[0_2px_0_0_#0d9488,0_8px_20px_-4px_rgba(20,184,166,0.2)] -translate-y-0.5'
                             : 'btn-3d-outline border-navy-200/90 dark:border-navy-800 bg-white dark:bg-navy-900 hover:border-navy-300 dark:hover:border-navy-700 text-navy-800 dark:text-navy-200'
                         }`}
                       >
                         <div
-                          className={`h-8 w-8 rounded-xl flex items-center justify-center font-mono font-extrabold text-xs shrink-0 transition-all ${
+                          className={`mt-0.5 sm:mt-0 h-8 w-8 rounded-xl flex items-center justify-center font-mono font-extrabold text-xs shrink-0 transition-all ${
                             isSelected
                               ? 'btn-3d-primary text-white'
                               : 'bg-navy-100/80 dark:bg-navy-800 text-navy-700 dark:text-navy-300 border border-navy-200/80 dark:border-navy-700 shadow-keycap dark:shadow-keycap-dark'
@@ -1282,7 +1326,9 @@ export const ExaminationPage: React.FC = () => {
                         >
                           {String.fromCharCode(65 + oIdx)}
                         </div>
-                        <span className="text-sm font-semibold flex-1">{opt.option_text}</span>
+                        <span className="min-w-0 flex-1 text-sm font-semibold leading-relaxed break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
+                          {opt.option_text}
+                        </span>
                       </button>
                     );
                   })}
@@ -1315,15 +1361,22 @@ export const ExaminationPage: React.FC = () => {
                   />
                 </div>
               )}
-            </CardContent>
-          </Card>
-        </div>
+              </CardContent>
+            </Card>
+          </div>
+        </main>
+      </div>
 
-        {/* Navigation Controls */}
-        <div className="flex items-center justify-between pt-2">
+      {/* Persistent Docked Bottom Exam Controls — Next/Previous & Drawer Always Visible */}
+      <footer
+        data-testid="exam-bottom-nav"
+        className="shrink-0 z-20 bg-white/95 dark:bg-navy-900/95 backdrop-blur-xl border-t border-navy-200/80 dark:border-navy-800 px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-4 sm:py-3 shadow-[0_-8px_24px_-6px_rgba(15,23,42,0.06)]"
+      >
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
           <Button
             variant="outline"
             size="md"
+            className="shrink-0 px-3 sm:px-4"
             onClick={() => {
               if (allowPreviousEditing) goToQuestion(currentIndex - 1);
             }}
@@ -1333,9 +1386,23 @@ export const ExaminationPage: React.FC = () => {
             Previous
           </Button>
 
+          <button
+            type="button"
+            data-testid="open-question-drawer-button"
+            onClick={() => setIsQuestionDrawerOpen(true)}
+            aria-label={`Open question navigator drawer, Question ${currentIndex + 1} of ${questions.length}`}
+            className="btn-3d-outline min-h-11 px-3 sm:px-4 rounded-xl border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-xs sm:text-sm font-bold text-navy-700 dark:text-navy-200 hover:border-brand-400 hover:text-brand-600 transition-colors flex items-center justify-center gap-1.5 shrink-0"
+          >
+            <ListOrdered className="h-4 w-4 text-brand-600 dark:text-brand-400 shrink-0" />
+            <span>
+              {currentIndex + 1} / {questions.length}
+            </span>
+          </button>
+
           <Button
             variant="primary"
             size="md"
+            className="shrink-0 px-3 sm:px-5"
             onClick={() => {
               if (currentIndex < questions.length - 1) {
                 goToQuestion(currentIndex + 1);
@@ -1355,7 +1422,153 @@ export const ExaminationPage: React.FC = () => {
             {currentIndex < questions.length - 1 ? 'Next Question' : 'Review & Submit'}
           </Button>
         </div>
-      </main>
+      </footer>
+
+      {/* Vertical Question Drawer — Scrollable Bottom Sheet on Mobile, Full-Height Side Drawer on Laptop */}
+      {isQuestionDrawerOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Vertical Question Navigator Drawer"
+          data-testid="vertical-question-drawer"
+          className="fixed inset-0 z-40 flex items-end justify-center sm:items-stretch sm:justify-end"
+        >
+          <div
+            className="fixed inset-0 bg-navy-950/60 backdrop-blur-sm transition-opacity"
+            aria-hidden="true"
+            onClick={() => setIsQuestionDrawerOpen(false)}
+          />
+
+          <div className="relative z-10 flex flex-col w-full h-[78vh] h-[78dvh] max-h-[85dvh] rounded-t-3xl sm:h-full sm:max-h-full sm:w-full sm:max-w-md sm:rounded-none sm:rounded-l-3xl bg-white dark:bg-navy-900 border-t sm:border-t-0 sm:border-l border-navy-200/90 dark:border-navy-800 shadow-3d-lg overflow-hidden">
+            {/* Mobile Grab Handle */}
+            <div className="pt-2.5 pb-1 sm:hidden shrink-0">
+              <div className="mx-auto h-1.5 w-11 rounded-full bg-navy-200 dark:bg-navy-700" />
+            </div>
+
+            {/* Pinned Drawer Header */}
+            <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-4 border-b border-navy-100 dark:border-navy-800">
+              <div className="min-w-0">
+                <h3 className="text-base font-extrabold text-navy-950 dark:text-white">
+                  Questions ({answeredCount}/{questions.length})
+                </h3>
+                <p className="text-xs text-navy-500 dark:text-navy-400">
+                  {unansweredCount} remaining • {flaggedCount} flagged
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close question drawer"
+                onClick={() => setIsQuestionDrawerOpen(false)}
+                className="btn-3d-outline flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-navy-200 dark:border-navy-700 text-navy-600 dark:text-navy-300 hover:text-navy-950 dark:hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Vertically Scrollable Question List */}
+            <div
+              data-testid="question-drawer-list"
+              className="exam-scroll-region flex-1 min-h-0 p-3 sm:p-4 space-y-2"
+            >
+              {questions.map((questionItem, idx) => {
+                const rawAns = selectedAnswers[questionItem.id];
+                const isItemAnswered = Array.isArray(rawAns) ? rawAns.length > 0 : Boolean(rawAns);
+                const isItemFlagged = Boolean(flaggedQuestions[questionItem.id]);
+                const isCurrentItem = idx === currentIndex;
+                const isLockedItem =
+                  isTeacherPaced || (!allowPreviousEditing && idx < currentIndex);
+
+                return (
+                  <button
+                    key={questionItem.id}
+                    type="button"
+                    disabled={isLockedItem}
+                    onClick={() => {
+                      goToQuestion(idx);
+                      setIsQuestionDrawerOpen(false);
+                    }}
+                    className={`w-full min-h-12 p-3 rounded-2xl border text-left flex items-start gap-3 transition-all ${
+                      isCurrentItem
+                        ? 'border-brand-500 bg-brand-50/90 dark:bg-brand-950/60 ring-2 ring-brand-500/25'
+                        : isLockedItem
+                        ? 'border-navy-100 dark:border-navy-800/70 bg-navy-50/60 dark:bg-navy-950/40 opacity-55 cursor-not-allowed'
+                        : 'border-navy-200/80 dark:border-navy-800 bg-white dark:bg-navy-900/90 hover:border-brand-400'
+                    }`}
+                  >
+                    <span
+                      className={`mt-0.5 h-7 w-7 rounded-xl shrink-0 flex items-center justify-center font-mono text-xs font-extrabold ${
+                        isCurrentItem
+                          ? 'bg-brand-600 text-white'
+                          : isItemAnswered
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300/70 dark:border-emerald-800'
+                          : 'bg-navy-100 text-navy-600 dark:bg-navy-800 dark:text-navy-300'
+                      }`}
+                    >
+                      {idx + 1}
+                    </span>
+
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-xs sm:text-sm font-semibold text-navy-900 dark:text-navy-100 line-clamp-2 break-words">
+                        {questionItem.prompt || 'Untitled Question'}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-navy-500 dark:text-navy-400">
+                        <span>{questionItem.marks} {questionItem.marks === 1 ? 'mark' : 'marks'}</span>
+                        <span>•</span>
+                        <span className={isItemAnswered ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : ''}>
+                          {isItemAnswered ? 'Answered' : 'Unanswered'}
+                        </span>
+                        {isItemFlagged && (
+                          <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
+                            • Flagged
+                          </span>
+                        )}
+                        {isLockedItem && (
+                          <span className="inline-flex items-center gap-1 text-navy-400">
+                            • Locked
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 mt-1 flex items-center gap-1">
+                      {isItemFlagged && <Flag className="h-3.5 w-3.5 text-amber-500" />}
+                      {isLockedItem ? (
+                        <Lock className="h-3.5 w-3.5 text-navy-400" />
+                      ) : isItemAnswered ? (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                      ) : null}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Pinned Drawer Footer */}
+            <div className="shrink-0 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 border-t border-navy-100 dark:border-navy-800 bg-navy-50/60 dark:bg-navy-950/60 flex items-center justify-between gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1"
+                onClick={() => setIsQuestionDrawerOpen(false)}
+              >
+                Close
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                className="flex-1"
+                leftIcon={<Send className="h-3.5 w-3.5" />}
+                onClick={() => {
+                  setIsQuestionDrawerOpen(false);
+                  setIsSubmitModalOpen(true);
+                }}
+              >
+                Review &amp; Submit
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Submission Confirmation Modal */}
       <Modal
